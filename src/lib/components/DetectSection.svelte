@@ -75,7 +75,7 @@
 
 	async function handleDetect() {
 		if (items.length === 0 || !passphrase) return;
-		await Promise.all(items.map((item) => processItem(item)));
+		for (const item of items) await processItem(item);
 	}
 
 	function isJpeg(file: File) {
