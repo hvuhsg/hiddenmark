@@ -156,7 +156,13 @@
 		class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
 	>
 		{#if isProcessing}
-			Processing… (this may take a moment for large images)
+			<span class="inline-flex items-center gap-2">
+				<svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+					<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+					<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+				</svg>
+				Processing…
+			</span>
 		{:else}
 			Embed Watermark{items.length > 1 ? ` (${items.length} images)` : ''}
 		{/if}
@@ -178,7 +184,13 @@
 							{#if item.status === 'idle'}
 								<p class="text-xs text-gray-400">Ready</p>
 							{:else if item.status === 'processing'}
-								<p class="text-xs text-blue-600">Processing…</p>
+								<p class="inline-flex items-center gap-1 text-xs text-blue-600">
+									<svg class="h-3 w-3 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+										<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+										<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+									</svg>
+									Processing…
+								</p>
 							{:else if item.status === 'done'}
 								<p class="text-xs text-green-700">
 									Watermark embedded ✓
