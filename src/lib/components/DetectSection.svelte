@@ -72,6 +72,10 @@
 		await Promise.all(items.map((item) => processItem(item)));
 	}
 
+	function isJpeg(file: File) {
+		return file.type === 'image/jpeg' || /\.(jpg|jpeg)$/i.test(file.name);
+	}
+
 	const isProcessing = $derived(items.some((i) => i.status === 'processing'));
 	const canDetect = $derived(items.length > 0 && !!passphrase && !isProcessing);
 </script>
@@ -152,6 +156,11 @@
 						/>
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium text-gray-800">{item.file.name}</p>
+							{#if isJpeg(item.file) && (item.status === 'idle' || item.status === 'processing')}
+								<span class="mb-1 inline-block rounded bg-yellow-100 px-1.5 py-0.5 text-xs text-yellow-800">
+									⚠ JPEG may weaken the watermark — PNG gives better results
+								</span>
+							{/if}
 							{#if item.status === 'idle'}
 								<p class="text-xs text-gray-400">Ready</p>
 							{:else if item.status === 'processing'}
