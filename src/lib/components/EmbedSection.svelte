@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { embedAndVerify } from '$lib/watermark/image.js';
 	import Lightbox from '$lib/components/Lightbox.svelte';
+	import ImageCompare from '$lib/components/ImageCompare.svelte';
 
 	type ItemStatus = 'idle' | 'processing' | 'done' | 'error';
 
@@ -143,8 +144,9 @@
 									Watermark embedded ✓
 									<span class="text-green-600">(correlation: {item.correlation.toFixed(3)})</span>
 								</p>
-								<div class="mt-2 flex items-center gap-3">
+								<div class="mt-2 flex flex-wrap items-center gap-2">
 									<Lightbox src={item.resultUrl} alt="Watermarked {item.file.name}" />
+									<ImageCompare originalSrc={item.previewUrl} markedSrc={item.resultUrl} alt={item.file.name} />
 									<a
 										href={item.resultUrl}
 										download={item.resultFilename}
