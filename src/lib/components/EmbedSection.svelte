@@ -20,6 +20,7 @@
 	function onFileChange(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const files = Array.from(input.files ?? []);
+		if (files.length === 0) return; // dialog cancelled — keep existing state
 		for (const item of items) {
 			if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
 			if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
