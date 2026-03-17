@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { embedWatermarkFromFile } from '$lib/watermark/image.js';
+	import Lightbox from '$lib/components/Lightbox.svelte';
 
 	let imageFile = $state<File | null>(null);
 	let passphrase = $state('');
@@ -90,7 +91,9 @@
 	{#if status === 'done' && resultUrl}
 		<div class="rounded-lg border border-green-200 bg-green-50 p-4">
 			<p class="mb-3 text-sm font-medium text-green-800">Watermark embedded successfully!</p>
-			<img src={resultUrl} alt="Watermarked result" class="mb-3 max-h-48 rounded-lg border border-green-200 object-contain" />
+			<div class="mb-3">
+				<Lightbox src={resultUrl} alt="Watermarked result" />
+			</div>
 			<a
 				href={resultUrl}
 				download={resultFilename}
