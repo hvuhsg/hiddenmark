@@ -1,0 +1,40 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Wrangler local secrets
+.dev.vars
+
+# Compiled CLI output
+/dist
+
+# Test/experiment artifacts — images and FFT data files not needed for tests
+# (tests generate synthetic images in-memory via makeTestImage())
+*.key
+*.fftdata
+*.png
+*.jpg
+*.jpeg
+# Re-include SVG assets (used by the app)
+!static/**/*.svg
+!src/**/*.svg

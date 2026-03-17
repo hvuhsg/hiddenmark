@@ -1,0 +1,11 @@
+name = "hiddenmark"
+compatibility_date = "2025-02-14"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = ".svelte-kit/cloudflare"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hiddenmark"
+database_id = "4e00a905-2663-4381-8582-57dc7acbefc2"
+migrations_dir = "./src/lib/server/db/migrations"
+preview_database_id = "DB"
