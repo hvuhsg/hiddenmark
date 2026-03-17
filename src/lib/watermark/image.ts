@@ -93,16 +93,33 @@ export function channelsToBlob(img: ImageChannels): Promise<Blob> {
 }
 
 /** Full embed pipeline: File + passphrase → watermarked PNG Blob. */
-export async function embedWatermarkFromFile(
-	file: File,
-	passphrase: string
-): Promise<Blob> {
+export async function embedWatermarkFromFile(file: File, passphrase: string): Promise<Blob> {
 	const { pixels, width, height } = await loadImageToPixels(file);
 	const seed = await hashPassphrase(passphrase);
 	const pattern = generateRingPattern(seed);
 	const img = pixelsToChannels(pixels, width, height);
 	embedWatermark(img.channels, img.fftW, img.fftH, pattern);
 	return channelsToBlob(img);
+}
+
+/**
+ * Embed watermark then immediately verify detection on the FFT channels —
+ * reuses the already-computed frequency domain, avoiding a second FFT pass.
+ * Returns the watermarked blob and detection result together.
+ */
+export async function embedAndVerify(
+	file: File,
+	passphrase: string
+): Promise<{ blob: Blob; detection: { correlation: number; confidence: number; present: boolean } }> {
+	const { pixels, width, height } = await loadImageToPixels(file);
+	const seed = await hashPassphrase(passphrase);
+	const pattern = generateRingPattern(seed);
+	const img = pixelsToChannels(pixels, width, height);
+	embedWatermark(img.channels, img.fftW, img.fftH, pattern);
+	// Detect before channelsToBlob, which mutates channels via inverse FFT
+	const detection = detectWatermark(img.channels, img.fftW, img.fftH, pattern);
+	const blob = await channelsToBlob(img);
+	return { blob, detection };
 }
 
 /** Full detect pipeline: File + passphrase → detection result. */
