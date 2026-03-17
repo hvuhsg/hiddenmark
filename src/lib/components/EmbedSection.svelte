@@ -2,59 +2,93 @@
 	import { embedAndVerify } from '$lib/watermark/image.js';
 	import Lightbox from '$lib/components/Lightbox.svelte';
 
-	let imageFile = $state<File | null>(null);
+	type ItemStatus = 'idle' | 'processing' | 'done' | 'error';
+
+	type ImageItem = {
+		file: File;
+		previewUrl: string;
+		status: ItemStatus;
+		resultUrl: string;
+		resultFilename: string;
+		correlation: number;
+		errorMsg: string;
+	};
+
+	let items = $state<ImageItem[]>([]);
 	let passphrase = $state('');
-	let previewUrl = $state('');
-	let resultUrl = $state('');
-	let resultFilename = $state('');
-	let status = $state<'idle' | 'processing' | 'done' | 'error'>('idle');
-	let errorMsg = $state('');
-	let correlation = $state(0);
 
 	function onFileChange(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
-		const file = input.files?.[0] ?? null;
-		imageFile = file;
-		resultUrl = '';
-		errorMsg = '';
-		status = 'idle';
-		if (previewUrl) URL.revokeObjectURL(previewUrl);
-		previewUrl = file ? URL.createObjectURL(file) : '';
+		const files = Array.from(input.files ?? []);
+		for (const item of items) {
+			if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+			if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
+		}
+		items = files.map((file) => ({
+			file,
+			previewUrl: URL.createObjectURL(file),
+			status: 'idle',
+			resultUrl: '',
+			resultFilename: '',
+			correlation: 0,
+			errorMsg: ''
+		}));
+	}
+
+	async function processItem(item: ImageItem) {
+		item.status = 'processing';
+		item.errorMsg = '';
+		item.resultUrl = '';
+		try {
+			const { blob, detection } = await embedAndVerify(item.file, passphrase);
+			if (!detection.present) {
+				item.errorMsg = `Verification failed (correlation: ${detection.correlation.toFixed(3)}). The image may be too small or have insufficient high-frequency content.`;
+				item.status = 'error';
+				return;
+			}
+			item.correlation = detection.correlation;
+			if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
+			item.resultUrl = URL.createObjectURL(blob);
+			const base = item.file.name.replace(/\.[^.]+$/, '');
+			item.resultFilename = `${base}_watermarked.png`;
+			item.status = 'done';
+		} catch (err) {
+			item.errorMsg = String(err);
+			item.status = 'error';
+		}
 	}
 
 	async function handleEmbed() {
-		if (!imageFile || !passphrase) return;
-		status = 'processing';
-		errorMsg = '';
-		resultUrl = '';
-		try {
-			const { blob, detection } = await embedAndVerify(imageFile, passphrase);
-			if (!detection.present) {
-				errorMsg = `Watermark verification failed (correlation: ${detection.correlation.toFixed(3)}). The image may be too small or have insufficient high-frequency content for reliable watermarking.`;
-				status = 'error';
-				return;
-			}
-			correlation = detection.correlation;
-			if (resultUrl) URL.revokeObjectURL(resultUrl);
-			resultUrl = URL.createObjectURL(blob);
-			const base = imageFile.name.replace(/\.[^.]+$/, '');
-			resultFilename = `${base}_watermarked.png`;
-			status = 'done';
-		} catch (err) {
-			errorMsg = String(err);
-			status = 'error';
+		if (items.length === 0 || !passphrase) return;
+		await Promise.all(items.map((item) => processItem(item)));
+	}
+
+	function downloadAll() {
+		for (const item of items) {
+			if (item.status !== 'done') continue;
+			const a = document.createElement('a');
+			a.href = item.resultUrl;
+			a.download = item.resultFilename;
+			a.click();
 		}
 	}
+
+	const isProcessing = $derived(items.some((i) => i.status === 'processing'));
+	const doneCount = $derived(items.filter((i) => i.status === 'done').length);
+	const canEmbed = $derived(items.length > 0 && !!passphrase && !isProcessing);
 </script>
 
 <div class="space-y-6">
 	<!-- File upload -->
 	<div>
-		<label for="embed-file" class="mb-1 block text-sm font-medium text-gray-700">Image</label>
+		<label for="embed-file" class="mb-1 block text-sm font-medium text-gray-700">
+			Images <span class="font-normal text-gray-400">(select one or more)</span>
+		</label>
 		<input
 			id="embed-file"
 			type="file"
 			accept="image/*"
+			multiple
 			onchange={onFileChange}
 			class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
 		/>
@@ -73,50 +107,68 @@
 		<p class="mt-1 text-xs text-gray-400">Keep this secret — you'll need it to verify the watermark later.</p>
 	</div>
 
-	<!-- Image preview -->
-	{#if previewUrl}
-		<div>
-			<p class="mb-1 text-sm font-medium text-gray-700">Preview</p>
-			<img src={previewUrl} alt="Input preview" class="max-h-48 rounded-lg border border-gray-200 object-contain" />
-		</div>
-	{/if}
-
 	<!-- Action button -->
 	<button
 		onclick={handleEmbed}
-		disabled={!imageFile || !passphrase || status === 'processing'}
+		disabled={!canEmbed}
 		class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
 	>
-		{#if status === 'processing'}
+		{#if isProcessing}
 			Processing… (this may take a moment for large images)
 		{:else}
-			Embed Watermark
+			Embed Watermark{items.length > 1 ? ` (${items.length} images)` : ''}
 		{/if}
 	</button>
 
-	<!-- Result -->
-	{#if status === 'done' && resultUrl}
-		<div class="rounded-lg border border-green-200 bg-green-50 p-4">
-			<p class="mb-3 text-sm font-medium text-green-800">
-				Watermark embedded and verified
-				<span class="ml-1 font-normal text-green-700">(correlation: {correlation.toFixed(3)})</span>
-			</p>
-			<div class="mb-3">
-				<Lightbox src={resultUrl} alt="Watermarked result" />
-			</div>
-			<a
-				href={resultUrl}
-				download={resultFilename}
-				class="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700"
-			>
-				Download watermarked image
-			</a>
+	<!-- Image list -->
+	{#if items.length > 0}
+		<div class="space-y-3">
+			{#each items as item (item.file.name + item.file.size)}
+				<div class="rounded-lg border border-gray-200 p-3">
+					<div class="flex items-start gap-3">
+						<img
+							src={item.previewUrl}
+							alt={item.file.name}
+							class="h-16 w-16 flex-shrink-0 rounded-md border border-gray-200 object-cover"
+						/>
+						<div class="min-w-0 flex-1">
+							<p class="truncate text-sm font-medium text-gray-800">{item.file.name}</p>
+							{#if item.status === 'idle'}
+								<p class="text-xs text-gray-400">Ready</p>
+							{:else if item.status === 'processing'}
+								<p class="text-xs text-blue-600">Processing…</p>
+							{:else if item.status === 'done'}
+								<p class="text-xs text-green-700">
+									Watermark embedded ✓
+									<span class="text-green-600">(correlation: {item.correlation.toFixed(3)})</span>
+								</p>
+								<div class="mt-2 flex items-center gap-3">
+									<Lightbox src={item.resultUrl} alt="Watermarked {item.file.name}" />
+									<a
+										href={item.resultUrl}
+										download={item.resultFilename}
+										class="inline-flex items-center rounded-md bg-green-600 px-3 py-1 text-xs font-medium text-white hover:bg-green-700"
+									>
+										Download
+									</a>
+								</div>
+							{:else if item.status === 'error'}
+								<p class="text-xs text-red-600">{item.errorMsg}</p>
+							{/if}
+						</div>
+					</div>
+				</div>
+			{/each}
 		</div>
-	{/if}
 
-	{#if status === 'error'}
-		<div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-			{errorMsg}
-		</div>
+		<!-- Download all -->
+		{#if doneCount > 1}
+			<button
+				onclick={downloadAll}
+				class="w-full rounded-lg border border-green-600 px-4 py-2 text-sm font-medium text-green-700 hover:bg-green-50"
+			>
+				Download all ({doneCount} images)
+			</button>
+		{/if}
 	{/if}
 </div>
