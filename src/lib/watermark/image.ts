@@ -1,17 +1,35 @@
-// Browser image utilities — load/save images via Canvas API
-import type { Complex } from './fft.js';
-import { fft2d, nextPow2 } from './fft.js';
-import { embedWatermark, detectWatermark, generateRingPattern, hashPassphrase } from './watermark.js';
+// Browser image utilities — Canvas I/O on the main thread, FFT in a Web Worker.
+import WatermarkWorker from './worker.js?worker';
+import type { WorkerRequest, WorkerResponse, EmbedResponse, DetectResponse } from './worker.js';
 
-export interface ImageChannels {
-	channels: Complex[][];
-	origW: number;
-	origH: number;
-	fftW: number;
-	fftH: number;
+// ─── worker helper ────────────────────────────────────────────────────────────
+
+/**
+ * Spin up a dedicated worker, send one request, resolve/reject on the reply,
+ * then terminate. The pixel ArrayBuffer is transferred (zero-copy).
+ */
+function runWorker<T extends WorkerResponse>(
+	request: WorkerRequest,
+	transfer: Transferable[]
+): Promise<T> {
+	return new Promise((resolve, reject) => {
+		const worker = new WatermarkWorker();
+		worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
+			worker.terminate();
+			if (e.data.type === 'error') reject(new Error(e.data.message));
+			else resolve(e.data as T);
+		};
+		worker.onerror = (e: ErrorEvent) => {
+			worker.terminate();
+			reject(new Error(e.message));
+		};
+		worker.postMessage(request, transfer);
+	});
 }
 
-/** Load an image File into RGB pixel data via Canvas. */
+// ─── canvas helpers (main thread only) ───────────────────────────────────────
+
+/** Load an image File into RGBA pixel data via Canvas. */
 export function loadImageToPixels(
 	file: File
 ): Promise<{ pixels: Uint8ClampedArray; width: number; height: number }> {
@@ -25,81 +43,35 @@ export function loadImageToPixels(
 			canvas.height = img.height;
 			const ctx = canvas.getContext('2d')!;
 			ctx.drawImage(img, 0, 0);
-			const imageData = ctx.getImageData(0, 0, img.width, img.height);
-			resolve({ pixels: imageData.data, width: img.width, height: img.height });
+			resolve({ pixels: ctx.getImageData(0, 0, img.width, img.height).data, width: img.width, height: img.height });
 		};
-		img.onerror = () => {
-			URL.revokeObjectURL(url);
-			reject(new Error('Failed to load image'));
-		};
+		img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Failed to load image')); };
 		img.src = url;
 	});
 }
 
-/** Convert RGBA pixel data to 3-channel FFT-ready complex arrays. */
-export function pixelsToChannels(
-	pixels: Uint8ClampedArray,
-	origW: number,
-	origH: number
-): ImageChannels {
-	const fftW = nextPow2(origW);
-	const fftH = nextPow2(origH);
-	const numPixels = fftW * fftH;
-	const channels: Complex[][] = [];
-
-	for (let c = 0; c < 3; c++) {
-		const data: Complex[] = new Array(numPixels);
-		for (let i = 0; i < numPixels; i++) data[i] = [0, 0];
-		for (let y = 0; y < origH; y++) {
-			for (let x = 0; x < origW; x++) {
-				data[y * fftW + x] = [pixels[(y * origW + x) * 4 + c], 0];
-			}
-		}
-		fft2d(data, fftW, fftH);
-		channels.push(data);
-	}
-
-	return { channels, origW, origH, fftW, fftH };
-}
-
-/** Reconstruct a PNG Blob from inverse-FFT'd channels. */
-export function channelsToBlob(img: ImageChannels): Promise<Blob> {
-	const { channels, origW, origH, fftW } = img;
-
-	// Inverse FFT each channel
-	for (let c = 0; c < channels.length; c++) {
-		fft2d(channels[c], img.fftW, img.fftH, true);
-	}
-
+/** Render raw RGBA pixels to a PNG Blob via Canvas. */
+function pixelsToBlob(pixels: Uint8ClampedArray, width: number, height: number): Promise<Blob> {
 	const canvas = document.createElement('canvas');
-	canvas.width = origW;
-	canvas.height = origH;
+	canvas.width = width;
+	canvas.height = height;
 	const ctx = canvas.getContext('2d')!;
-	const imageData = ctx.createImageData(origW, origH);
-
-	for (let y = 0; y < origH; y++) {
-		for (let x = 0; x < origW; x++) {
-			const idx = (y * origW + x) * 4;
-			for (let c = 0; c < 3; c++) {
-				const val = Math.round(channels[c][y * fftW + x][0]);
-				imageData.data[idx + c] = Math.max(0, Math.min(255, val));
-			}
-			imageData.data[idx + 3] = 255; // alpha
-		}
-	}
-
-	ctx.putImageData(imageData, 0, 0);
+	ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
 	return new Promise((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'));
 }
 
-/** Full embed pipeline: File + passphrase → watermarked PNG Blob. */
+// ─── public API ───────────────────────────────────────────────────────────────
+
+/** Embed watermark — FFT runs in a Web Worker, leaving the main thread free. */
 export async function embedWatermarkFromFile(file: File, passphrase: string): Promise<Blob> {
 	const { pixels, width, height } = await loadImageToPixels(file);
-	const seed = await hashPassphrase(passphrase);
-	const pattern = generateRingPattern(seed);
-	const img = pixelsToChannels(pixels, width, height);
-	embedWatermark(img.channels, img.fftW, img.fftH, pattern);
-	return channelsToBlob(img);
+	// Transfer the buffer to the worker (zero-copy); pixels becomes detached
+	const buffer = pixels.buffer.slice(0);
+	const result = await runWorker<EmbedResponse>(
+		{ type: 'embed', buffer, width, height, passphrase },
+		[buffer]
+	);
+	return pixelsToBlob(new Uint8ClampedArray(result.buffer), result.width, result.height);
 }
 
 /**
@@ -123,14 +95,16 @@ export async function embedAndVerify(
 	return { blob, detection };
 }
 
-/** Full detect pipeline: File + passphrase → detection result. */
+/** Detect watermark — FFT runs in a Web Worker, leaving the main thread free. */
 export async function detectWatermarkFromFile(
 	file: File,
 	passphrase: string
 ): Promise<{ correlation: number; confidence: number; present: boolean }> {
 	const { pixels, width, height } = await loadImageToPixels(file);
-	const seed = await hashPassphrase(passphrase);
-	const pattern = generateRingPattern(seed);
-	const img = pixelsToChannels(pixels, width, height);
-	return detectWatermark(img.channels, img.fftW, img.fftH, pattern);
+	const buffer = pixels.buffer.slice(0);
+	const result = await runWorker<DetectResponse>(
+		{ type: 'detect', buffer, width, height, passphrase },
+		[buffer]
+	);
+	return { correlation: result.correlation, confidence: result.confidence, present: result.present };
 }
