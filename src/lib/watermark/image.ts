@@ -103,22 +103,23 @@ export async function embedWatermarkFromFile(file: File, passphrase: string): Pr
 }
 
 /**
- * Embed watermark then immediately verify detection on the FFT channels —
- * reuses the already-computed frequency domain, avoiding a second FFT pass.
- * Returns the watermarked blob and detection result together.
+ * Embed watermark, then verify detection on the PNG-saved image.
+ *
+ * Verification intentionally goes through the full PNG round-trip (save →
+ * reload → FFT) rather than checking the raw in-memory FFT channels.
+ * Reason: saving to PNG quantises pixel values to integers 0–255, which
+ * destroys any floating-point residuals that may exist in images with no
+ * real high-frequency content (e.g. solid-colour images). Verifying before
+ * this step would give a false positive on such images.
  */
 export async function embedAndVerify(
 	file: File,
 	passphrase: string
 ): Promise<{ blob: Blob; detection: { correlation: number; confidence: number; present: boolean } }> {
-	const { pixels, width, height } = await loadImageToPixels(file);
-	const seed = await hashPassphrase(passphrase);
-	const pattern = generateRingPattern(seed);
-	const img = pixelsToChannels(pixels, width, height);
-	embedWatermark(img.channels, img.fftW, img.fftH, pattern);
-	// Detect before channelsToBlob, which mutates channels via inverse FFT
-	const detection = detectWatermark(img.channels, img.fftW, img.fftH, pattern);
-	const blob = await channelsToBlob(img);
+	const blob = await embedWatermarkFromFile(file, passphrase);
+	// Re-load the saved PNG so quantisation artefacts are included in detection
+	const wmFile = new File([blob], 'watermarked.png', { type: 'image/png' });
+	const detection = await detectWatermarkFromFile(wmFile, passphrase);
 	return { blob, detection };
 }
 
