@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { embedAndVerify } from '$lib/watermark/image.js';
+	import Lightbox from '$lib/components/Lightbox.svelte';
 
 	let imageFile = $state<File | null>(null);
 	let passphrase = $state('');
@@ -100,7 +101,9 @@
 				Watermark embedded and verified
 				<span class="ml-1 font-normal text-green-700">(correlation: {correlation.toFixed(3)})</span>
 			</p>
-			<img src={resultUrl} alt="Watermarked result" class="mb-3 max-h-48 rounded-lg border border-green-200 object-contain" />
+			<div class="mb-3">
+				<Lightbox src={resultUrl} alt="Watermarked result" />
+			</div>
 			<a
 				href={resultUrl}
 				download={resultFilename}
