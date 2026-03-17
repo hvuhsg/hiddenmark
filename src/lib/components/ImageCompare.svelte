@@ -50,7 +50,7 @@
 		<div class="relative max-h-full max-w-full" onclick={(e) => e.stopPropagation()}>
 
 			<!-- Labels -->
-			<div class="mb-2 flex justify-between px-1 text-xs font-medium text-white/80 select-none">
+			<div class="mb-2 flex justify-between pr-6 px-1 text-xs font-medium text-white/80 select-none">
 				<span>Watermarked</span>
 				<span>Original</span>
 			</div>
