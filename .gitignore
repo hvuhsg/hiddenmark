@@ -35,6 +35,7 @@ vite.config.ts.timestamp-*
 *.png
 *.jpg
 *.jpeg
-# Re-include SVG assets (used by the app)
+# Re-include SVG and favicon PNG assets (used by the app)
 !static/**/*.svg
 !src/**/*.svg
+!static/favicon-*.png

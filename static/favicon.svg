@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Background rounded square -->
+  <rect width="64" height="64" rx="14" fill="#2563eb"/>
+
+  <!-- Fingerprint arcs — white, centered at 32,42 -->
+  <g fill="none" stroke="white" stroke-linecap="round" stroke-width="2.8">
+    <!-- Innermost loop -->
+    <path d="M 26,36 Q 26,28 32,28 Q 38,28 38,36"/>
+    <!-- Ring 2 -->
+    <path d="M 22,38 Q 21,24 32,24 Q 43,24 42,38"/>
+    <!-- Ring 3 -->
+    <path d="M 18,40 Q 16,20 32,20 Q 48,20 46,40 Q 46,48 38,50"/>
+    <!-- Ring 4 -->
+    <path d="M 14,38 Q 12,16 32,16 Q 52,16 50,38 Q 50,52 38,54 Q 28,55 22,50"/>
+    <!-- Ring 5 (outermost) -->
+    <path d="M 11,35 Q 9,12 32,12 Q 55,12 54,35 Q 54,54 40,57 Q 24,59 16,51"/>
+  </g>
+</svg>
