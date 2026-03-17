@@ -1,27 +1,41 @@
 <script lang="ts">
 	import { detectWatermarkFromFile } from '$lib/watermark/image.js';
 
-	let imageFile = $state<File | null>(null);
+	type ItemStatus = 'idle' | 'processing' | 'done' | 'error';
+
+	type DetectItem = {
+		file: File;
+		previewUrl: string;
+		status: ItemStatus;
+		result: { correlation: number; confidence: number; present: boolean } | null;
+		errorMsg: string;
+	};
+
+	let items = $state<DetectItem[]>([]);
 	let passphrase = $state('');
-	let previewUrl = $state('');
-	let result = $state<{ correlation: number; confidence: number; present: boolean } | null>(null);
-	let status = $state<'idle' | 'processing' | 'done' | 'error'>('idle');
-	let errorMsg = $state('');
 	let dragging = $state(false);
 
-	function loadFile(file: File | null) {
-		imageFile = file;
-		result = null;
-		errorMsg = '';
-		status = 'idle';
-		if (previewUrl) URL.revokeObjectURL(previewUrl);
-		previewUrl = file ? URL.createObjectURL(file) : '';
+	function buildItems(files: File[]): DetectItem[] {
+		return files.map((file) => ({
+			file,
+			previewUrl: URL.createObjectURL(file),
+			status: 'idle',
+			result: null,
+			errorMsg: ''
+		}));
+	}
+
+	function replaceItems(files: File[]) {
+		if (files.length === 0) return;
+		for (const item of items) {
+			if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+		}
+		items = buildItems(files);
 	}
 
 	function onFileChange(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
-		const file = input.files?.[0] ?? null;
-		loadFile(file);
+		replaceItems(Array.from(input.files ?? []));
 	}
 
 	function onDragOver(e: DragEvent) {
@@ -37,29 +51,37 @@
 		e.preventDefault();
 		dragging = false;
 		const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
-		if (files.length === 0) return;
-		loadFile(files[0]);
+		replaceItems(files);
+	}
+
+	async function processItem(item: DetectItem) {
+		item.status = 'processing';
+		item.errorMsg = '';
+		item.result = null;
+		try {
+			item.result = await detectWatermarkFromFile(item.file, passphrase);
+			item.status = 'done';
+		} catch (err) {
+			item.errorMsg = String(err);
+			item.status = 'error';
+		}
 	}
 
 	async function handleDetect() {
-		if (!imageFile || !passphrase) return;
-		status = 'processing';
-		errorMsg = '';
-		result = null;
-		try {
-			result = await detectWatermarkFromFile(imageFile, passphrase);
-			status = 'done';
-		} catch (err) {
-			errorMsg = String(err);
-			status = 'error';
-		}
+		if (items.length === 0 || !passphrase) return;
+		await Promise.all(items.map((item) => processItem(item)));
 	}
+
+	const isProcessing = $derived(items.some((i) => i.status === 'processing'));
+	const canDetect = $derived(items.length > 0 && !!passphrase && !isProcessing);
 </script>
 
 <div class="space-y-6">
 	<!-- File upload with drag & drop -->
 	<div>
-		<label for="detect-file" class="mb-1 block text-sm font-medium text-gray-700">Image to check</label>
+		<label for="detect-file" class="mb-1 block text-sm font-medium text-gray-700">
+			Images to check <span class="font-normal text-gray-400">(select one or more)</span>
+		</label>
 		<div
 			role="region"
 			aria-label="Image drop zone"
@@ -79,6 +101,7 @@
 				id="detect-file"
 				type="file"
 				accept="image/*"
+				multiple
 				onchange={onFileChange}
 				class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-purple-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-purple-700 hover:file:bg-purple-100"
 			/>
@@ -97,21 +120,13 @@
 		/>
 	</div>
 
-	<!-- Image preview -->
-	{#if previewUrl}
-		<div>
-			<p class="mb-1 text-sm font-medium text-gray-700">Preview</p>
-			<img src={previewUrl} alt="Input preview" class="max-h-48 rounded-lg border border-gray-200 object-contain" />
-		</div>
-	{/if}
-
 	<!-- Action button -->
 	<button
 		onclick={handleDetect}
-		disabled={!imageFile || !passphrase || status === 'processing'}
+		disabled={!canDetect}
 		class="w-full rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
 	>
-		{#if status === 'processing'}
+		{#if isProcessing}
 			<span class="inline-flex items-center gap-2">
 				<svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 					<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -120,47 +135,63 @@
 				Analyzing…
 			</span>
 		{:else}
-			Check for Watermark
+			Check for Watermark{items.length > 1 ? ` (${items.length} images)` : ''}
 		{/if}
 	</button>
 
-	<!-- Result -->
-	{#if status === 'done' && result}
-		<div
-			class="rounded-lg border p-5 {result.present
-				? 'border-green-200 bg-green-50'
-				: 'border-gray-200 bg-gray-50'}"
-		>
-			<div class="mb-3 flex items-center gap-3">
-				<span class="text-2xl">{result.present ? '✅' : '❌'}</span>
-				<span class="text-lg font-semibold {result.present ? 'text-green-800' : 'text-gray-700'}">
-					{result.present ? 'Watermark detected' : 'No watermark found'}
-				</span>
-			</div>
-			<div class="space-y-1 text-sm">
-				<div class="flex justify-between">
-					<span class="text-gray-500">Correlation</span>
-					<span class="font-mono font-medium text-gray-800">{result.correlation.toFixed(4)}</span>
+	<!-- Image list -->
+	{#if items.length > 0}
+		<div class="space-y-3">
+			{#each items as item (item.file.name + item.file.size)}
+				<div class="rounded-lg border border-gray-200 p-3">
+					<div class="flex items-start gap-3">
+						<img
+							src={item.previewUrl}
+							alt={item.file.name}
+							class="h-16 w-16 flex-shrink-0 rounded-md border border-gray-200 object-cover"
+						/>
+						<div class="min-w-0 flex-1">
+							<p class="truncate text-sm font-medium text-gray-800">{item.file.name}</p>
+							{#if item.status === 'idle'}
+								<p class="text-xs text-gray-400">Ready</p>
+							{:else if item.status === 'processing'}
+								<p class="inline-flex items-center gap-1 text-xs text-purple-600">
+									<svg class="h-3 w-3 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+										<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+										<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+									</svg>
+									Analyzing…
+								</p>
+							{:else if item.status === 'done' && item.result}
+								<div class="mt-1 flex items-center gap-2">
+									<span class="text-base">{item.result.present ? '✅' : '❌'}</span>
+									<span class="text-sm font-semibold {item.result.present ? 'text-green-800' : 'text-gray-700'}">
+										{item.result.present ? 'Watermark detected' : 'No watermark found'}
+									</span>
+								</div>
+								<div class="mt-1 space-y-0.5 text-xs text-gray-500">
+									<div class="flex justify-between">
+										<span>Correlation</span>
+										<span class="font-mono font-medium text-gray-800">{item.result.correlation.toFixed(4)}</span>
+									</div>
+									<div class="flex justify-between">
+										<span>Confidence</span>
+										<span class="font-mono font-medium text-gray-800">{(item.result.confidence * 100).toFixed(1)}%</span>
+									</div>
+								</div>
+								<div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-200">
+									<div
+										class="h-full rounded-full transition-all {item.result.present ? 'bg-green-500' : 'bg-gray-400'}"
+										style="width: {Math.min(100, item.result.confidence * 100)}%"
+									></div>
+								</div>
+							{:else if item.status === 'error'}
+								<p class="text-xs text-red-600">{item.errorMsg}</p>
+							{/if}
+						</div>
+					</div>
 				</div>
-				<div class="flex justify-between">
-					<span class="text-gray-500">Confidence</span>
-					<span class="font-mono font-medium text-gray-800">{(result.confidence * 100).toFixed(1)}%</span>
-				</div>
-			</div>
-			<!-- Confidence bar -->
-			<div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200">
-				<div
-					class="h-full rounded-full transition-all {result.present ? 'bg-green-500' : 'bg-gray-400'}"
-					style="width: {Math.min(100, result.confidence * 100)}%"
-				></div>
-			</div>
-			<p class="mt-2 text-xs text-gray-400">Threshold: 30% confidence — scores above this indicate a watermark with the given key.</p>
-		</div>
-	{/if}
-
-	{#if status === 'error'}
-		<div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-			{errorMsg}
+			{/each}
 		</div>
 	{/if}
 </div>
