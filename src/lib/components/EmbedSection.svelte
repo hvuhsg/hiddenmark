@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { embedWatermarkFromFile } from '$lib/watermark/image.js';
+	import { embedAndVerify } from '$lib/watermark/image.js';
 	import Lightbox from '$lib/components/Lightbox.svelte';
 
 	let imageFile = $state<File | null>(null);
@@ -9,6 +9,7 @@
 	let resultFilename = $state('');
 	let status = $state<'idle' | 'processing' | 'done' | 'error'>('idle');
 	let errorMsg = $state('');
+	let correlation = $state(0);
 
 	function onFileChange(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
@@ -27,7 +28,13 @@
 		errorMsg = '';
 		resultUrl = '';
 		try {
-			const blob = await embedWatermarkFromFile(imageFile, passphrase);
+			const { blob, detection } = await embedAndVerify(imageFile, passphrase);
+			if (!detection.present) {
+				errorMsg = `Watermark verification failed (correlation: ${detection.correlation.toFixed(3)}). The image may be too small or have insufficient high-frequency content for reliable watermarking.`;
+				status = 'error';
+				return;
+			}
+			correlation = detection.correlation;
 			if (resultUrl) URL.revokeObjectURL(resultUrl);
 			resultUrl = URL.createObjectURL(blob);
 			const base = imageFile.name.replace(/\.[^.]+$/, '');
@@ -90,7 +97,10 @@
 	<!-- Result -->
 	{#if status === 'done' && resultUrl}
 		<div class="rounded-lg border border-green-200 bg-green-50 p-4">
-			<p class="mb-3 text-sm font-medium text-green-800">Watermark embedded successfully!</p>
+			<p class="mb-3 text-sm font-medium text-green-800">
+				Watermark embedded and verified
+				<span class="ml-1 font-normal text-green-700">(correlation: {correlation.toFixed(3)})</span>
+			</p>
 			<div class="mb-3">
 				<Lightbox src={resultUrl} alt="Watermarked result" />
 			</div>
