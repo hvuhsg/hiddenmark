@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { detectWatermarkFromFile } from '$lib/watermark/image.js';
+	import { detectWatermarkFromFile, loadImageToPixels } from '$lib/watermark/image.js';
 
 	type ItemStatus = 'idle' | 'processing' | 'done' | 'error';
 
@@ -59,6 +59,12 @@
 		item.errorMsg = '';
 		item.result = null;
 		try {
+			const { width, height } = await loadImageToPixels(item.file);
+			if (width < 200 || height < 200) {
+				item.errorMsg = `Image is too small (${width}x${height} px) — at least 200×200 px is needed for reliable watermarking.`;
+				item.status = 'error';
+				return;
+			}
 			item.result = await detectWatermarkFromFile(item.file, passphrase);
 			item.status = 'done';
 		} catch (err) {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { embedAndVerify } from '$lib/watermark/image.js';
+	import { embedAndVerify, loadImageToPixels } from '$lib/watermark/image.js';
 	import Lightbox from '$lib/components/Lightbox.svelte';
 	import ImageCompare from '$lib/components/ImageCompare.svelte';
 
@@ -66,6 +66,12 @@
 		item.errorMsg = '';
 		item.resultUrl = '';
 		try {
+			const { width, height } = await loadImageToPixels(item.file);
+			if (width < 200 || height < 200) {
+				item.errorMsg = `Image is too small (${width}x${height} px) — at least 200×200 px is needed for reliable watermarking.`;
+				item.status = 'error';
+				return;
+			}
 			const { blob, detection } = await embedAndVerify(item.file, passphrase);
 			if (!detection.present) {
 				item.errorMsg = `Verification failed (correlation: ${detection.correlation.toFixed(3)}). The image may be too small or have insufficient high-frequency content.`;
