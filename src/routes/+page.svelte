@@ -36,8 +36,5 @@
 	</button>
 </div>
 
-{#if tab === 'embed'}
-	<EmbedSection />
-{:else}
-	<DetectSection />
-{/if}
+<div class={tab === 'embed' ? '' : 'hidden'}><EmbedSection /></div>
+<div class={tab === 'detect' ? '' : 'hidden'}><DetectSection /></div>
