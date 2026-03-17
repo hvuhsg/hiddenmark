@@ -7,16 +7,38 @@
 	let result = $state<{ correlation: number; confidence: number; present: boolean } | null>(null);
 	let status = $state<'idle' | 'processing' | 'done' | 'error'>('idle');
 	let errorMsg = $state('');
+	let dragging = $state(false);
 
-	function onFileChange(e: Event) {
-		const input = e.currentTarget as HTMLInputElement;
-		const file = input.files?.[0] ?? null;
+	function loadFile(file: File | null) {
 		imageFile = file;
 		result = null;
 		errorMsg = '';
 		status = 'idle';
 		if (previewUrl) URL.revokeObjectURL(previewUrl);
 		previewUrl = file ? URL.createObjectURL(file) : '';
+	}
+
+	function onFileChange(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0] ?? null;
+		loadFile(file);
+	}
+
+	function onDragOver(e: DragEvent) {
+		e.preventDefault();
+		dragging = true;
+	}
+
+	function onDragLeave(e: DragEvent) {
+		dragging = false;
+	}
+
+	function onDrop(e: DragEvent) {
+		e.preventDefault();
+		dragging = false;
+		const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
+		if (files.length === 0) return;
+		loadFile(files[0]);
 	}
 
 	async function handleDetect() {
@@ -35,16 +57,32 @@
 </script>
 
 <div class="space-y-6">
-	<!-- File upload -->
+	<!-- File upload with drag & drop -->
 	<div>
 		<label for="detect-file" class="mb-1 block text-sm font-medium text-gray-700">Image to check</label>
-		<input
-			id="detect-file"
-			type="file"
-			accept="image/*"
-			onchange={onFileChange}
-			class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-purple-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-purple-700 hover:file:bg-purple-100"
-		/>
+		<div
+			role="region"
+			aria-label="Image drop zone"
+			ondragover={onDragOver}
+			ondragleave={onDragLeave}
+			ondrop={onDrop}
+			class="relative rounded-lg border-2 border-dashed p-4 transition-colors {dragging
+				? 'border-purple-500 bg-purple-50'
+				: 'border-gray-300 bg-white'}"
+		>
+			{#if dragging}
+				<div class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-purple-50/80">
+					<span class="text-base font-semibold text-purple-600">Drop images here</span>
+				</div>
+			{/if}
+			<input
+				id="detect-file"
+				type="file"
+				accept="image/*"
+				onchange={onFileChange}
+				class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-purple-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-purple-700 hover:file:bg-purple-100"
+			/>
+		</div>
 	</div>
 
 	<!-- Passphrase -->

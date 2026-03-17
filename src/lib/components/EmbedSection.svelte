@@ -17,16 +17,10 @@
 
 	let items = $state<ImageItem[]>([]);
 	let passphrase = $state('');
+	let dragging = $state(false);
 
-	function onFileChange(e: Event) {
-		const input = e.currentTarget as HTMLInputElement;
-		const files = Array.from(input.files ?? []);
-		if (files.length === 0) return; // dialog cancelled — keep existing state
-		for (const item of items) {
-			if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-			if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
-		}
-		items = files.map((file) => ({
+	function buildItems(files: File[]): ImageItem[] {
+		return files.map((file) => ({
 			file,
 			previewUrl: URL.createObjectURL(file),
 			status: 'idle',
@@ -35,6 +29,36 @@
 			correlation: 0,
 			errorMsg: ''
 		}));
+	}
+
+	function replaceItems(files: File[]) {
+		if (files.length === 0) return;
+		for (const item of items) {
+			if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+			if (item.resultUrl) URL.revokeObjectURL(item.resultUrl);
+		}
+		items = buildItems(files);
+	}
+
+	function onFileChange(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		replaceItems(Array.from(input.files ?? []));
+	}
+
+	function onDragOver(e: DragEvent) {
+		e.preventDefault();
+		dragging = true;
+	}
+
+	function onDragLeave(e: DragEvent) {
+		dragging = false;
+	}
+
+	function onDrop(e: DragEvent) {
+		e.preventDefault();
+		dragging = false;
+		const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
+		replaceItems(files);
 	}
 
 	async function processItem(item: ImageItem) {
@@ -81,19 +105,35 @@
 </script>
 
 <div class="space-y-6">
-	<!-- File upload -->
+	<!-- File upload with drag & drop -->
 	<div>
 		<label for="embed-file" class="mb-1 block text-sm font-medium text-gray-700">
 			Images <span class="font-normal text-gray-400">(select one or more)</span>
 		</label>
-		<input
-			id="embed-file"
-			type="file"
-			accept="image/*"
-			multiple
-			onchange={onFileChange}
-			class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
-		/>
+		<div
+			role="region"
+			aria-label="Image drop zone"
+			ondragover={onDragOver}
+			ondragleave={onDragLeave}
+			ondrop={onDrop}
+			class="relative rounded-lg border-2 border-dashed p-4 transition-colors {dragging
+				? 'border-blue-500 bg-blue-50'
+				: 'border-gray-300 bg-white'}"
+		>
+			{#if dragging}
+				<div class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-blue-50/80">
+					<span class="text-base font-semibold text-blue-600">Drop images here</span>
+				</div>
+			{/if}
+			<input
+				id="embed-file"
+				type="file"
+				accept="image/*"
+				multiple
+				onchange={onFileChange}
+				class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+			/>
+		</div>
 	</div>
 
 	<!-- Passphrase -->
