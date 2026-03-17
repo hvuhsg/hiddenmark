@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { embedAndVerify } from '$lib/watermark/image.js';
+	import { embedAndVerify, loadImageToPixels } from '$lib/watermark/image.js';
 	import Lightbox from '$lib/components/Lightbox.svelte';
 	import ImageCompare from '$lib/components/ImageCompare.svelte';
 
@@ -66,6 +66,12 @@
 		item.errorMsg = '';
 		item.resultUrl = '';
 		try {
+			const { width, height } = await loadImageToPixels(item.file);
+			if (width < 200 || height < 200) {
+				item.errorMsg = `Image is too small (${width}x${height} px) — at least 200×200 px is needed for reliable watermarking.`;
+				item.status = 'error';
+				return;
+			}
 			const { blob, detection } = await embedAndVerify(item.file, passphrase);
 			if (!detection.present) {
 				item.errorMsg = `Verification failed (correlation: ${detection.correlation.toFixed(3)}). The image may be too small or have insufficient high-frequency content.`;
@@ -97,6 +103,10 @@
 			a.download = item.resultFilename;
 			a.click();
 		}
+	}
+
+	function isJpeg(file: File) {
+		return file.type === 'image/jpeg' || /\.(jpg|jpeg)$/i.test(file.name);
 	}
 
 	const isProcessing = $derived(items.some((i) => i.status === 'processing'));
@@ -181,6 +191,11 @@
 						/>
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium text-gray-800">{item.file.name}</p>
+							{#if isJpeg(item.file) && (item.status === 'idle' || item.status === 'processing')}
+								<span class="mb-1 inline-block rounded bg-yellow-100 px-1.5 py-0.5 text-xs text-yellow-800">
+									⚠ JPEG may weaken the watermark — PNG gives better results
+								</span>
+							{/if}
 							{#if item.status === 'idle'}
 								<p class="text-xs text-gray-400">Ready</p>
 							{:else if item.status === 'processing'}

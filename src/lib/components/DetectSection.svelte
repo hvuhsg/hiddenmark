@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { detectWatermarkFromFile } from '$lib/watermark/image.js';
+	import { detectWatermarkFromFile, loadImageToPixels } from '$lib/watermark/image.js';
 
 	type ItemStatus = 'idle' | 'processing' | 'done' | 'error';
 
@@ -59,6 +59,12 @@
 		item.errorMsg = '';
 		item.result = null;
 		try {
+			const { width, height } = await loadImageToPixels(item.file);
+			if (width < 200 || height < 200) {
+				item.errorMsg = `Image is too small (${width}x${height} px) — at least 200×200 px is needed for reliable watermarking.`;
+				item.status = 'error';
+				return;
+			}
 			item.result = await detectWatermarkFromFile(item.file, passphrase);
 			item.status = 'done';
 		} catch (err) {
@@ -70,6 +76,10 @@
 	async function handleDetect() {
 		if (items.length === 0 || !passphrase) return;
 		await Promise.all(items.map((item) => processItem(item)));
+	}
+
+	function isJpeg(file: File) {
+		return file.type === 'image/jpeg' || /\.(jpg|jpeg)$/i.test(file.name);
 	}
 
 	const isProcessing = $derived(items.some((i) => i.status === 'processing'));
@@ -152,6 +162,11 @@
 						/>
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium text-gray-800">{item.file.name}</p>
+							{#if isJpeg(item.file) && (item.status === 'idle' || item.status === 'processing')}
+								<span class="mb-1 inline-block rounded bg-yellow-100 px-1.5 py-0.5 text-xs text-yellow-800">
+									⚠ JPEG may weaken the watermark — PNG gives better results
+								</span>
+							{/if}
 							{#if item.status === 'idle'}
 								<p class="text-xs text-gray-400">Ready</p>
 							{:else if item.status === 'processing'}
