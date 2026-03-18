@@ -68,6 +68,7 @@
 			}
 			item.result = await detectWatermarkFromFile(item.file, passphrase, signal);
 			item.status = 'done';
+			fetch('/api/stats', { method: 'POST', body: JSON.stringify({ type: 'detect' }) }).catch(() => {});
 		} catch (err) {
 			if (err instanceof DOMException && err.name === 'AbortError') {
 				item.status = 'idle';

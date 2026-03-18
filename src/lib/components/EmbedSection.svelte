@@ -85,6 +85,7 @@
 			const base = item.file.name.replace(/\.[^.]+$/, '');
 			item.resultFilename = `${base}_watermarked.png`;
 			item.status = 'done';
+			fetch('/api/stats', { method: 'POST', body: JSON.stringify({ type: 'embed' }) }).catch(() => {});
 		} catch (err) {
 			if (err instanceof DOMException && err.name === 'AbortError') {
 				item.status = 'idle';
