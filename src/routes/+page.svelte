@@ -1,8 +1,28 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import EmbedSection from '$lib/components/EmbedSection.svelte';
 	import DetectSection from '$lib/components/DetectSection.svelte';
 
 	let tab = $state<'embed' | 'detect'>('embed');
+	let embedCount = $state(0);
+	let detectCount = $state(0);
+
+	async function fetchStats() {
+		try {
+			const res = await fetch('/api/stats');
+			if (res.ok) {
+				const data = await res.json();
+				embedCount = data.embed_count;
+				detectCount = data.detect_count;
+			}
+		} catch {}
+	}
+
+	onMount(() => {
+		fetchStats();
+		const interval = setInterval(fetchStats, 5000);
+		return () => clearInterval(interval);
+	});
 </script>
 
 <svelte:head>
@@ -38,3 +58,7 @@
 
 <div class={tab === 'embed' ? '' : 'hidden'}><EmbedSection /></div>
 <div class={tab === 'detect' ? '' : 'hidden'}><DetectSection /></div>
+
+{#if embedCount > 0 || detectCount > 0}
+	<p class="mt-8 text-center text-[10px] text-gray-300">{embedCount} embedded · {detectCount} detected</p>
+{/if}

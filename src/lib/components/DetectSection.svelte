@@ -67,6 +67,7 @@
 			}
 			item.result = await detectWatermarkFromFile(item.file, passphrase);
 			item.status = 'done';
+			fetch('/api/stats', { method: 'POST', body: JSON.stringify({ type: 'detect' }) }).catch(() => {});
 		} catch (err) {
 			item.errorMsg = String(err);
 			item.status = 'error';
