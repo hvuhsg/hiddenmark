@@ -7,19 +7,37 @@ import type { WorkerRequest, WorkerResponse, EmbedResponse, DetectResponse } fro
 /**
  * Spin up a dedicated worker, send one request, resolve/reject on the reply,
  * then terminate. The pixel ArrayBuffer is transferred (zero-copy).
+ * An optional AbortSignal can terminate the worker early.
  */
 function runWorker<T extends WorkerResponse>(
 	request: WorkerRequest,
-	transfer: Transferable[]
+	transfer: Transferable[],
+	signal?: AbortSignal
 ): Promise<T> {
 	return new Promise((resolve, reject) => {
+		if (signal?.aborted) {
+			reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+			return;
+		}
+
 		const worker = new WatermarkWorker();
+
+		const onAbort = () => {
+			worker.terminate();
+			reject(signal!.reason ?? new DOMException('Aborted', 'AbortError'));
+		};
+		signal?.addEventListener('abort', onAbort, { once: true });
+
+		const cleanup = () => signal?.removeEventListener('abort', onAbort);
+
 		worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
+			cleanup();
 			worker.terminate();
 			if (e.data.type === 'error') reject(new Error(e.data.message));
 			else resolve(e.data as T);
 		};
 		worker.onerror = (e: ErrorEvent) => {
+			cleanup();
 			worker.terminate();
 			reject(new Error(e.message));
 		};
@@ -63,13 +81,14 @@ function pixelsToBlob(pixels: Uint8ClampedArray, width: number, height: number):
 // ─── public API ───────────────────────────────────────────────────────────────
 
 /** Embed watermark — FFT runs in a Web Worker, leaving the main thread free. */
-export async function embedWatermarkFromFile(file: File, passphrase: string): Promise<Blob> {
+export async function embedWatermarkFromFile(file: File, passphrase: string, signal?: AbortSignal): Promise<Blob> {
 	const { pixels, width, height } = await loadImageToPixels(file);
 	// Transfer the buffer to the worker (zero-copy); pixels becomes detached
 	const buffer = pixels.buffer.slice(0);
 	const result = await runWorker<EmbedResponse>(
 		{ type: 'embed', buffer, width, height, passphrase },
-		[buffer]
+		[buffer],
+		signal
 	);
 	return pixelsToBlob(new Uint8ClampedArray(result.buffer), result.width, result.height);
 }
@@ -86,25 +105,28 @@ export async function embedWatermarkFromFile(file: File, passphrase: string): Pr
  */
 export async function embedAndVerify(
 	file: File,
-	passphrase: string
+	passphrase: string,
+	signal?: AbortSignal
 ): Promise<{ blob: Blob; detection: { correlation: number; confidence: number; present: boolean } }> {
-	const blob = await embedWatermarkFromFile(file, passphrase);
+	const blob = await embedWatermarkFromFile(file, passphrase, signal);
 	// Re-load the saved PNG so quantisation artefacts are included in detection
 	const wmFile = new File([blob], 'watermarked.png', { type: 'image/png' });
-	const detection = await detectWatermarkFromFile(wmFile, passphrase);
+	const detection = await detectWatermarkFromFile(wmFile, passphrase, signal);
 	return { blob, detection };
 }
 
 /** Detect watermark — FFT runs in a Web Worker, leaving the main thread free. */
 export async function detectWatermarkFromFile(
 	file: File,
-	passphrase: string
+	passphrase: string,
+	signal?: AbortSignal
 ): Promise<{ correlation: number; confidence: number; present: boolean }> {
 	const { pixels, width, height } = await loadImageToPixels(file);
 	const buffer = pixels.buffer.slice(0);
 	const result = await runWorker<DetectResponse>(
 		{ type: 'detect', buffer, width, height, passphrase },
-		[buffer]
+		[buffer],
+		signal
 	);
 	return { correlation: result.correlation, confidence: result.confidence, present: result.present };
 }

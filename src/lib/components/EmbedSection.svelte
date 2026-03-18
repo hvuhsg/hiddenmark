@@ -18,6 +18,7 @@
 	let items = $state<ImageItem[]>([]);
 	let passphrase = $state('');
 	let dragging = $state(false);
+	let abortController: AbortController | null = null;
 
 	function buildItems(files: File[]): ImageItem[] {
 		return files.map((file) => ({
@@ -61,7 +62,7 @@
 		replaceItems(files);
 	}
 
-	async function processItem(item: ImageItem) {
+	async function processItem(item: ImageItem, signal: AbortSignal) {
 		item.status = 'processing';
 		item.errorMsg = '';
 		item.resultUrl = '';
@@ -72,7 +73,7 @@
 				item.status = 'error';
 				return;
 			}
-			const { blob, detection } = await embedAndVerify(item.file, passphrase);
+			const { blob, detection } = await embedAndVerify(item.file, passphrase, signal);
 			if (!detection.present) {
 				item.errorMsg = `Verification failed (correlation: ${detection.correlation.toFixed(3)}). The image may be too small or have insufficient high-frequency content.`;
 				item.status = 'error';
@@ -85,6 +86,10 @@
 			item.resultFilename = `${base}_watermarked.png`;
 			item.status = 'done';
 		} catch (err) {
+			if (err instanceof DOMException && err.name === 'AbortError') {
+				item.status = 'idle';
+				return;
+			}
 			item.errorMsg = String(err);
 			item.status = 'error';
 		}
@@ -92,7 +97,18 @@
 
 	async function handleEmbed() {
 		if (items.length === 0 || !passphrase) return;
-		for (const item of items) await processItem(item);
+		abortController = new AbortController();
+		const { signal } = abortController;
+		for (const item of items) {
+			if (signal.aborted) break;
+			await processItem(item, signal);
+		}
+		abortController = null;
+	}
+
+	function handleCancel() {
+		abortController?.abort();
+		abortController = null;
 	}
 
 	function downloadAll() {
@@ -159,24 +175,23 @@
 		<p class="mt-1 text-xs text-gray-400">Keep this secret — you'll need it to verify the watermark later.</p>
 	</div>
 
-	<!-- Action button -->
-	<button
-		onclick={handleEmbed}
-		disabled={!canEmbed}
-		class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-	>
-		{#if isProcessing}
-			<span class="inline-flex items-center gap-2">
-				<svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-					<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-					<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-				</svg>
-				Processing…
-			</span>
-		{:else}
+	<!-- Action buttons -->
+	{#if isProcessing}
+		<button
+			onclick={handleCancel}
+			class="w-full rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700"
+		>
+			Cancel
+		</button>
+	{:else}
+		<button
+			onclick={handleEmbed}
+			disabled={!canEmbed}
+			class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+		>
 			Embed Watermark{items.length > 1 ? ` (${items.length} images)` : ''}
-		{/if}
-	</button>
+		</button>
+	{/if}
 
 	<!-- Image list -->
 	{#if items.length > 0}
