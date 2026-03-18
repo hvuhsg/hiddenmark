@@ -14,6 +14,7 @@
 	let items = $state<DetectItem[]>([]);
 	let passphrase = $state('');
 	let dragging = $state(false);
+	let abortController: AbortController | null = null;
 
 	function buildItems(files: File[]): DetectItem[] {
 		return files.map((file) => ({
@@ -54,7 +55,7 @@
 		replaceItems(files);
 	}
 
-	async function processItem(item: DetectItem) {
+	async function processItem(item: DetectItem, signal: AbortSignal) {
 		item.status = 'processing';
 		item.errorMsg = '';
 		item.result = null;
@@ -65,9 +66,13 @@
 				item.status = 'error';
 				return;
 			}
-			item.result = await detectWatermarkFromFile(item.file, passphrase);
+			item.result = await detectWatermarkFromFile(item.file, passphrase, signal);
 			item.status = 'done';
 		} catch (err) {
+			if (err instanceof DOMException && err.name === 'AbortError') {
+				item.status = 'idle';
+				return;
+			}
 			item.errorMsg = String(err);
 			item.status = 'error';
 		}
@@ -75,7 +80,18 @@
 
 	async function handleDetect() {
 		if (items.length === 0 || !passphrase) return;
-		for (const item of items) await processItem(item);
+		abortController = new AbortController();
+		const { signal } = abortController;
+		for (const item of items) {
+			if (signal.aborted) break;
+			await processItem(item, signal);
+		}
+		abortController = null;
+	}
+
+	function handleCancel() {
+		abortController?.abort();
+		abortController = null;
 	}
 
 	function isJpeg(file: File) {
@@ -130,24 +146,23 @@
 		/>
 	</div>
 
-	<!-- Action button -->
-	<button
-		onclick={handleDetect}
-		disabled={!canDetect}
-		class="w-full rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-	>
-		{#if isProcessing}
-			<span class="inline-flex items-center gap-2">
-				<svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-					<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-					<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-				</svg>
-				Analyzing…
-			</span>
-		{:else}
+	<!-- Action buttons -->
+	{#if isProcessing}
+		<button
+			onclick={handleCancel}
+			class="w-full rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700"
+		>
+			Cancel
+		</button>
+	{:else}
+		<button
+			onclick={handleDetect}
+			disabled={!canDetect}
+			class="w-full rounded-lg bg-purple-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+		>
 			Check for Watermark{items.length > 1 ? ` (${items.length} images)` : ''}
-		{/if}
-	</button>
+		</button>
+	{/if}
 
 	<!-- Image list -->
 	{#if items.length > 0}
