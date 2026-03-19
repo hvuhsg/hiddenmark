@@ -39,44 +39,47 @@
 	</p>
 </div>
 
-<!-- Tab switcher -->
-<div class="mb-4 flex rounded-lg border border-gray-200 bg-gray-50 p-1">
-	<button
-		onclick={() => (tab = 'embed')}
-		class="flex-1 rounded-md py-2 text-sm font-medium transition-colors {tab === 'embed'
-			? 'bg-white text-gray-900 shadow-sm'
-			: 'text-gray-500 hover:text-gray-700'}"
-	>
-		Embed Watermark
-	</button>
-	<button
-		onclick={() => (tab = 'detect')}
-		class="flex-1 rounded-md py-2 text-sm font-medium transition-colors {tab === 'detect'
-			? 'bg-white text-gray-900 shadow-sm'
-			: 'text-gray-500 hover:text-gray-700'}"
-	>
-		Detect Watermark
-	</button>
-</div>
+<!-- Combined controls: action tabs + media type toggle -->
+<div class="mb-8 flex items-center gap-3">
+	<!-- Action tabs -->
+	<div class="flex flex-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
+		<button
+			onclick={() => (tab = 'embed')}
+			class="flex-1 rounded-md py-2 text-sm font-medium transition-colors {tab === 'embed'
+				? 'bg-white text-gray-900 shadow-sm'
+				: 'text-gray-500 hover:text-gray-700'}"
+		>
+			Embed
+		</button>
+		<button
+			onclick={() => (tab = 'detect')}
+			class="flex-1 rounded-md py-2 text-sm font-medium transition-colors {tab === 'detect'
+				? 'bg-white text-gray-900 shadow-sm'
+				: 'text-gray-500 hover:text-gray-700'}"
+		>
+			Detect
+		</button>
+	</div>
 
-<!-- Media type sub-toggle -->
-<div class="mb-8 flex justify-center gap-1">
-	<button
-		onclick={() => (mediaType = 'image')}
-		class="rounded-md px-4 py-1.5 text-xs font-medium transition-colors {mediaType === 'image'
-			? 'bg-gray-900 text-white'
-			: 'bg-gray-100 text-gray-500 hover:text-gray-700'}"
-	>
-		Image
-	</button>
-	<button
-		onclick={() => (mediaType = 'audio')}
-		class="rounded-md px-4 py-1.5 text-xs font-medium transition-colors {mediaType === 'audio'
-			? 'bg-gray-900 text-white'
-			: 'bg-gray-100 text-gray-500 hover:text-gray-700'}"
-	>
-		Audio
-	</button>
+	<!-- Media type toggle -->
+	<div class="flex rounded-lg border border-gray-200 bg-gray-50 p-1">
+		<button
+			onclick={() => (mediaType = 'image')}
+			class="rounded-md px-3 py-2 text-sm font-medium transition-colors {mediaType === 'image'
+				? 'bg-white text-gray-900 shadow-sm'
+				: 'text-gray-500 hover:text-gray-700'}"
+		>
+			Image
+		</button>
+		<button
+			onclick={() => (mediaType = 'audio')}
+			class="rounded-md px-3 py-2 text-sm font-medium transition-colors {mediaType === 'audio'
+				? 'bg-white text-gray-900 shadow-sm'
+				: 'text-gray-500 hover:text-gray-700'}"
+		>
+			Audio
+		</button>
+	</div>
 </div>
 
 {#if tab === 'embed'}
