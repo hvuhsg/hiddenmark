@@ -63,8 +63,8 @@
 				<div class="flex gap-3">
 					<span class="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">1</span>
 					<p>
-						<span class="font-medium text-gray-800">Your image never leaves your device.</span>
-						Everything happens entirely in your browser — no image is uploaded to any server.
+						<span class="font-medium text-gray-800">Your files never leave your device.</span>
+						Everything happens entirely in your browser — no image or audio is uploaded to any server.
 						We don't see it, store it, or touch it.
 					</p>
 				</div>
@@ -72,9 +72,9 @@
 				<div class="flex gap-3">
 					<span class="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">2</span>
 					<p>
-						<span class="font-medium text-gray-800">A hidden signature is woven into the image.</span>
-						Using your secret key, HiddenMark makes tiny, invisible changes to the image —
-						changes so subtle that no human eye can spot them, but detectable by the tool when you provide the same key.
+						<span class="font-medium text-gray-800">A hidden signature is woven into the file.</span>
+						Using your secret key, HiddenMark makes tiny, imperceptible changes to the image or audio —
+						changes invisible to the eye and inaudible to the ear, but detectable by the tool when you provide the same key.
 					</p>
 				</div>
 
@@ -91,13 +91,15 @@
 					<span class="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700">4</span>
 					<p>
 						<span class="font-medium text-gray-800">The watermark survives common edits.</span>
-						Cropping, rotating, or resizing the image won't erase the signature. You can still verify it later.
+						Cropping, rotating, or resizing images won't erase the signature.
+						For audio, volume changes and truncation are tolerated.
+						You can still verify ownership later.
 					</p>
 				</div>
 			</div>
 
 			<div class="mt-6 rounded-lg bg-blue-50 px-4 py-3 text-xs text-blue-800">
-				🔒 100% private — your images are processed locally and are never sent anywhere.
+				100% private — your files are processed locally and are never sent anywhere.
 			</div>
 		</div>
 	</div>

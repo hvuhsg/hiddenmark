@@ -19,8 +19,151 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests
-        run: npm test
+      - name: Run TypeScript tests (excludes cross-language)
+        run: npx vitest run tests/watermark.test.ts
+
+  sdk-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run Go unit tests
+        run: cd sdks/go && go test ./hiddenmark/ -v -timeout 300s
+      - name: Run Go cross-language tests
+        run: npx vitest run tests/cross-language/cross-language.test.ts
+
+  sdk-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Set up Python venv
+        run: |
+          python -m venv sdks/python/.venv
+          sdks/python/.venv/bin/pip install Pillow pytest
+      - name: Run Python unit tests
+        run: cd sdks/python && .venv/bin/pytest test_watermark.py -v
+      - name: Run Python cross-language tests
+        run: npx vitest run tests/cross-language/cross-language-python.test.ts
+
+  sdk-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run Rust unit tests
+        run: cd sdks/rust && cargo test --release
+      - name: Run Rust cross-language tests
+        run: npx vitest run tests/cross-language/cross-language-rust.test.ts
+
+  sdk-cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Install zlib
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - name: Build C++ SDK
+        run: cd sdks/cpp && cmake -B build && cmake --build build
+      - name: Run C++ unit tests
+        run: cd sdks/cpp && ./build/test_watermark
+      - name: Run C++ cross-language tests
+        run: npx vitest run tests/cross-language/cross-language-cpp.test.ts
+
+  sdk-dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Install Dart dependencies
+        run: cd sdks/dart && dart pub get
+      - name: Run Dart unit tests
+        run: cd sdks/dart && dart test
+      - name: Run Dart cross-language tests
+        run: npx vitest run tests/cross-language/cross-language-dart.test.ts
+
+  sdk-java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build and test Java SDK
+        run: cd sdks/java && make build && make test
+      - name: Run Java cross-language tests
+        run: npx vitest run tests/cross-language/cross-language-java.test.ts
+
+  sdk-kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build and test Kotlin SDK
+        run: cd sdks/kotlin && ./gradlew build
+      - name: Run Kotlin cross-language tests
+        run: npx vitest run tests/cross-language/cross-language-kotlin.test.ts
+
+  sdk-swift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '5.10'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build and test Swift SDK
+        run: cd sdks/swift && swift test
+      - name: Run Swift cross-language tests
+        run: npx vitest run tests/cross-language/cross-language-swift.test.ts
 
   benchmark:
     runs-on: ubuntu-latest

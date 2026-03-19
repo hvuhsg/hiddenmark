@@ -2,8 +2,11 @@
 	import { onMount } from 'svelte';
 	import EmbedSection from '$lib/components/EmbedSection.svelte';
 	import DetectSection from '$lib/components/DetectSection.svelte';
+	import AudioEmbedSection from '$lib/components/AudioEmbedSection.svelte';
+	import AudioDetectSection from '$lib/components/AudioDetectSection.svelte';
 
 	let tab = $state<'embed' | 'detect'>('embed');
+	let mediaType = $state<'image' | 'audio'>('image');
 	let embedCount = $state(0);
 	let detectCount = $state(0);
 
@@ -12,8 +15,8 @@
 			const res = await fetch('/api/stats');
 			if (res.ok) {
 				const data = await res.json();
-				embedCount = data.embed_count;
-				detectCount = data.detect_count;
+				embedCount = (data.embed_count ?? 0) + (data.audio_embed_count ?? 0);
+				detectCount = (data.detect_count ?? 0) + (data.audio_detect_count ?? 0);
 			}
 		} catch {}
 	}
@@ -26,18 +29,18 @@
 </script>
 
 <svelte:head>
-	<title>HiddenMark — Invisible Image Watermarking</title>
+	<title>HiddenMark — Invisible Watermarking</title>
 </svelte:head>
 
 <div class="mb-8 text-center">
-	<h1 class="mb-2 text-3xl font-bold text-gray-900">Invisible Image Watermarking</h1>
+	<h1 class="mb-2 text-3xl font-bold text-gray-900">Invisible Watermarking</h1>
 	<p class="text-gray-500">
-		Embed a hidden watermark in any image, or verify whether one is present.
+		Embed a hidden watermark in any image or audio file, or verify whether one is present.
 	</p>
 </div>
 
 <!-- Tab switcher -->
-<div class="mb-8 flex rounded-lg border border-gray-200 bg-gray-50 p-1">
+<div class="mb-4 flex rounded-lg border border-gray-200 bg-gray-50 p-1">
 	<button
 		onclick={() => (tab = 'embed')}
 		class="flex-1 rounded-md py-2 text-sm font-medium transition-colors {tab === 'embed'
@@ -56,8 +59,39 @@
 	</button>
 </div>
 
-<div class={tab === 'embed' ? '' : 'hidden'}><EmbedSection /></div>
-<div class={tab === 'detect' ? '' : 'hidden'}><DetectSection /></div>
+<!-- Media type sub-toggle -->
+<div class="mb-8 flex justify-center gap-1">
+	<button
+		onclick={() => (mediaType = 'image')}
+		class="rounded-md px-4 py-1.5 text-xs font-medium transition-colors {mediaType === 'image'
+			? 'bg-gray-900 text-white'
+			: 'bg-gray-100 text-gray-500 hover:text-gray-700'}"
+	>
+		Image
+	</button>
+	<button
+		onclick={() => (mediaType = 'audio')}
+		class="rounded-md px-4 py-1.5 text-xs font-medium transition-colors {mediaType === 'audio'
+			? 'bg-gray-900 text-white'
+			: 'bg-gray-100 text-gray-500 hover:text-gray-700'}"
+	>
+		Audio
+	</button>
+</div>
+
+{#if tab === 'embed'}
+	{#if mediaType === 'image'}
+		<EmbedSection />
+	{:else}
+		<AudioEmbedSection />
+	{/if}
+{:else}
+	{#if mediaType === 'image'}
+		<DetectSection />
+	{:else}
+		<AudioDetectSection />
+	{/if}
+{/if}
 
 {#if embedCount > 0 || detectCount > 0}
 	<p class="mt-8 text-center text-[10px] text-gray-300">{embedCount} embedded · {detectCount} detected</p>
