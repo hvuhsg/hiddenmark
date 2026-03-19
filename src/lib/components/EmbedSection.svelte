@@ -75,7 +75,7 @@
 			}
 			const { blob, detection } = await embedAndVerify(item.file, passphrase, signal);
 			if (!detection.present) {
-				item.errorMsg = `Verification failed (correlation: ${detection.correlation.toFixed(3)}). The image may be too small or have insufficient high-frequency content.`;
+				item.errorMsg = `Verification failed (confidence: ${Math.min(100, Math.round(detection.confidence * 100))}%). The image may be too small or have insufficient high-frequency content.`;
 				item.status = 'error';
 				return;
 			}
@@ -225,7 +225,7 @@
 							{:else if item.status === 'done'}
 								<p class="text-xs text-green-700">
 									Watermark embedded ✓
-									<span class="text-green-600">(correlation: {item.correlation.toFixed(3)})</span>
+									<span class="text-green-600">(confidence: {Math.min(100, Math.round(item.correlation * 100))}%)</span>
 								</p>
 								<div class="mt-2 flex flex-wrap items-center gap-2">
 									<Lightbox src={item.resultUrl} alt="Watermarked {item.file.name}" />
