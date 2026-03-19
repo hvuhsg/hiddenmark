@@ -1,5 +1,5 @@
 import Foundation
-import CryptoKit
+import Crypto
 
 /// xorshift128 PRNG seeded from first 16 bytes of a hash.
 struct Xorshift128 {

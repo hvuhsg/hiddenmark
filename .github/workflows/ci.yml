@@ -155,6 +155,8 @@ jobs:
       - uses: swift-actions/setup-swift@v2
         with:
           swift-version: '5.10'
+      - name: Install zlib
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
       - uses: actions/setup-node@v4
         with:
           node-version: 20

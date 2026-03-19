@@ -1,7 +1,5 @@
 import XCTest
 @testable import Hiddenmark
-import CoreGraphics
-import ImageIO
 
 final class WatermarkTests: XCTestCase {
     static let passphrase = "test-secret-key-for-watermark"
@@ -14,7 +12,7 @@ final class WatermarkTests: XCTestCase {
         let amp: Double
     }
 
-    static func makeTestImage(size: Int) -> Data {
+    static func makeTestImage(size: Int) throws -> Data {
         let scales: [Scale] = [
             Scale(fx: 0.005, fy: 0.003, amp: 80),
             Scale(fx: 0.01, fy: 0.015, amp: 50),
@@ -24,8 +22,7 @@ final class WatermarkTests: XCTestCase {
             Scale(fx: 0.2, fy: 0.15, amp: 4),
         ]
 
-        let bytesPerRow = size * 4
-        var pixelData = [UInt8](repeating: 0, count: size * bytesPerRow)
+        var pixels = [UInt8](repeating: 0, count: size * size * 3)
 
         for y in 0..<size {
             for x in 0..<size {
@@ -36,32 +33,15 @@ final class WatermarkTests: XCTestCase {
                     g += s.amp * cos(t * s.fx * Double(x) * 0.8 + t * s.fy * Double(y))
                     b += s.amp * sin(t * s.fx * Double(x) * 1.1 + t * s.fy * Double(y) * 0.9 + 1)
                 }
-                let offset = y * bytesPerRow + x * 4
-                pixelData[offset + 0] = clampByte(r.rounded())
-                pixelData[offset + 1] = clampByte(g.rounded())
-                pixelData[offset + 2] = clampByte(b.rounded())
-                pixelData[offset + 3] = 255
+                let idx = (y * size + x) * 3
+                pixels[idx + 0] = clampByte(r.rounded())
+                pixels[idx + 1] = clampByte(g.rounded())
+                pixels[idx + 2] = clampByte(b.rounded())
             }
         }
 
-        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-        let context = CGContext(
-            data: &pixelData,
-            width: size,
-            height: size,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        )!
-        let cgImage = context.makeImage()!
-
-        let mutableData = NSMutableData()
-        let destination = CGImageDestinationCreateWithData(mutableData as CFMutableData, "public.png" as CFString, 1, nil)!
-        CGImageDestinationAddImage(destination, cgImage, nil)
-        CGImageDestinationFinalize(destination)
-
-        return mutableData as Data
+        let img = RGBImage(width: size, height: size, pixels: pixels)
+        return try writePNG(image: img)
     }
 
     private static func clampByte(_ v: Double) -> UInt8 {
@@ -74,19 +54,17 @@ final class WatermarkTests: XCTestCase {
         let seed = hashPassphrase(Self.passphrase)
         let pattern = generateRingPattern(seed: seed, numRings: 300)
 
-        // Expected first 10 values matching TypeScript
         let expected: [Int8] = [-1, -1, 1, 1, -1, 1, 1, -1, -1, -1]
         let first10 = Array(pattern[0..<10])
         XCTAssertEqual(first10, expected, "PRNG pattern must match TypeScript: got \(first10)")
 
-        // Pattern should only contain -1 and 1
         for (i, v) in pattern.enumerated() {
             XCTAssertTrue(v == -1 || v == 1, "pattern[\(i)] = \(v), expected -1 or 1")
         }
     }
 
     func testDetectsWatermarkWithCorrectKey() throws {
-        let original = Self.makeTestImage(size: Self.imageSize)
+        let original = try Self.makeTestImage(size: Self.imageSize)
         let watermarked = try embedFromPNG(pngData: original, passphrase: Self.passphrase)
         let result = try detectFromPNG(pngData: watermarked, passphrase: Self.passphrase)
 
@@ -96,7 +74,7 @@ final class WatermarkTests: XCTestCase {
     }
 
     func testDoesNotDetectInOriginalImage() throws {
-        let original = Self.makeTestImage(size: Self.imageSize)
+        let original = try Self.makeTestImage(size: Self.imageSize)
         let result = try detectFromPNG(pngData: original, passphrase: Self.passphrase)
 
         print("  [original] correlation: \(result.correlation)")
@@ -104,7 +82,7 @@ final class WatermarkTests: XCTestCase {
     }
 
     func testDoesNotDetectWithWrongKey() throws {
-        let original = Self.makeTestImage(size: Self.imageSize)
+        let original = try Self.makeTestImage(size: Self.imageSize)
         let watermarked = try embedFromPNG(pngData: original, passphrase: Self.passphrase)
         let result = try detectFromPNG(pngData: watermarked, passphrase: Self.wrongPassphrase)
 
@@ -113,7 +91,7 @@ final class WatermarkTests: XCTestCase {
     }
 
     func testWrongKeyOnOriginal() throws {
-        let original = Self.makeTestImage(size: Self.imageSize)
+        let original = try Self.makeTestImage(size: Self.imageSize)
         let result = try detectFromPNG(pngData: original, passphrase: Self.wrongPassphrase)
 
         print("  [wrong key original] correlation: \(result.correlation)")

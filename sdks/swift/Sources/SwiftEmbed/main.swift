@@ -1,7 +1,5 @@
 import Foundation
 import Hiddenmark
-import CoreGraphics
-import ImageIO
 
 let imageSize = 512
 
@@ -11,7 +9,7 @@ struct Scale {
     let amp: Double
 }
 
-func makeTestImage(size: Int) -> Data {
+func makeTestImage(size: Int) throws -> Data {
     let scales: [Scale] = [
         Scale(fx: 0.005, fy: 0.003, amp: 80),
         Scale(fx: 0.01, fy: 0.015, amp: 50),
@@ -21,8 +19,7 @@ func makeTestImage(size: Int) -> Data {
         Scale(fx: 0.2, fy: 0.15, amp: 4),
     ]
 
-    let bytesPerRow = size * 4
-    var pixelData = [UInt8](repeating: 0, count: size * bytesPerRow)
+    var pixels = [UInt8](repeating: 0, count: size * size * 3)
 
     for y in 0..<size {
         for x in 0..<size {
@@ -33,32 +30,15 @@ func makeTestImage(size: Int) -> Data {
                 g += s.amp * cos(t * s.fx * Double(x) * 0.8 + t * s.fy * Double(y))
                 b += s.amp * sin(t * s.fx * Double(x) * 1.1 + t * s.fy * Double(y) * 0.9 + 1)
             }
-            let offset = y * bytesPerRow + x * 4
-            pixelData[offset + 0] = clamp(r.rounded())
-            pixelData[offset + 1] = clamp(g.rounded())
-            pixelData[offset + 2] = clamp(b.rounded())
-            pixelData[offset + 3] = 255
+            let idx = (y * size + x) * 3
+            pixels[idx + 0] = clamp(r.rounded())
+            pixels[idx + 1] = clamp(g.rounded())
+            pixels[idx + 2] = clamp(b.rounded())
         }
     }
 
-    let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-    let context = CGContext(
-        data: &pixelData,
-        width: size,
-        height: size,
-        bitsPerComponent: 8,
-        bytesPerRow: bytesPerRow,
-        space: colorSpace,
-        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-    )!
-    let cgImage = context.makeImage()!
-
-    let mutableData = NSMutableData()
-    let destination = CGImageDestinationCreateWithData(mutableData as CFMutableData, "public.png" as CFString, 1, nil)!
-    CGImageDestinationAddImage(destination, cgImage, nil)
-    CGImageDestinationFinalize(destination)
-
-    return mutableData as Data
+    let img = RGBImage(width: size, height: size, pixels: pixels)
+    return try writePNG(image: img)
 }
 
 func clamp(_ v: Double) -> UInt8 {
@@ -76,11 +56,10 @@ func main() throws {
     let passphrase = args[1]
     let outputPath = args[2]
 
-    let original = makeTestImage(size: imageSize)
+    let original = try makeTestImage(size: imageSize)
     let watermarked = try embedFromPNG(pngData: original, passphrase: passphrase)
 
     try watermarked.write(to: URL(fileURLWithPath: outputPath))
-    // Also save original for negative testing
     let origPath = outputPath.replacingOccurrences(of: ".png", with: "-original.png")
     try original.write(to: URL(fileURLWithPath: origPath))
 
