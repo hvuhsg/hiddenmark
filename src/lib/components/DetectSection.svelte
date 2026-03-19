@@ -194,26 +194,20 @@
 									Analyzing…
 								</p>
 							{:else if item.status === 'done' && item.result}
+								{@const score = Math.min(100, Math.round(item.result.confidence * 100))}
 								<div class="mt-1 flex items-center gap-2">
-									<span class="text-base">{item.result.present ? '✅' : '❌'}</span>
 									<span class="text-sm font-semibold {item.result.present ? 'text-green-800' : 'text-gray-700'}">
 										{item.result.present ? 'Watermark detected' : 'No watermark found'}
 									</span>
 								</div>
-								<div class="mt-1 space-y-0.5 text-xs text-gray-500">
-									<div class="flex justify-between">
-										<span>Correlation</span>
-										<span class="font-mono font-medium text-gray-800">{item.result.correlation.toFixed(4)}</span>
-									</div>
-									<div class="flex justify-between">
-										<span>Confidence</span>
-										<span class="font-mono font-medium text-gray-800">{(item.result.confidence * 100).toFixed(1)}%</span>
-									</div>
+								<div class="mt-1 flex justify-between text-xs text-gray-500">
+									<span>Confidence</span>
+									<span class="font-mono font-medium text-gray-800">{score}%</span>
 								</div>
 								<div class="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-200">
 									<div
 										class="h-full rounded-full transition-all {item.result.present ? 'bg-green-500' : 'bg-gray-400'}"
-										style="width: {Math.min(100, item.result.confidence * 100)}%"
+										style="width: {score}%"
 									></div>
 								</div>
 							{:else if item.status === 'error'}
