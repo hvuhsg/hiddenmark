@@ -7,6 +7,10 @@
 	let showHow = $state(false);
 	let currentMedia = $derived((page.url.searchParams.get('media') as 'image' | 'audio') || 'image');
 
+	const imageSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Crect x='4' y='4' width='52' height='52' rx='4' fill='none' stroke='%232563eb' stroke-width='1.5'/%3E%3Crect x='14' y='14' width='32' height='32' rx='2' fill='none' stroke='%232563eb' stroke-width='1'/%3E%3C/svg%3E";
+	const audioSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Cpath d='M0 30 Q10 10 20 30 T40 30 T60 30 T80 30 T100 30 T120 30' fill='none' stroke='%239333ea' stroke-width='2'/%3E%3Cpath d='M0 45 Q15 25 30 45 T60 45 T90 45 T120 45' fill='none' stroke='%239333ea' stroke-width='1.5'/%3E%3C/svg%3E";
+	let bgPattern = $derived(currentMedia === 'audio' ? audioSvg : imageSvg);
+
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') showHow = false;
 	}
@@ -55,10 +59,8 @@
 <!-- Subtle background pattern -->
 <main class="relative mx-auto max-w-4xl px-4 py-10">
 	<div
-		class="pointer-events-none fixed inset-0 -z-10 opacity-[0.07] transition-opacity"
-		style="background-image: url(&quot;data:image/svg+xml,{encodeURIComponent(currentMedia === 'audio'
-			? `<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><path d='M0 30 Q10 10 20 30 T40 30 T60 30 T80 30 T100 30 T120 30' fill='none' stroke='%239333ea' stroke-width='2'/><path d='M0 45 Q15 25 30 45 T60 45 T90 45 T120 45' fill='none' stroke='%239333ea' stroke-width='1.5'/></svg>`
-			: `<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60'><rect x='4' y='4' width='52' height='52' rx='4' fill='none' stroke='%232563eb' stroke-width='1.5'/><rect x='14' y='14' width='32' height='32' rx='2' fill='none' stroke='%232563eb' stroke-width='1'/></svg>`)}&quot;);"
+		class="pointer-events-none fixed inset-0 -z-10 opacity-[0.07]"
+		style="background-image: url('{bgPattern}'); background-repeat: repeat;"
 	></div>
 	{@render children()}
 </main>
