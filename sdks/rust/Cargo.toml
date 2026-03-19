@@ -1,0 +1,20 @@
+[package]
+name = "hiddenmark"
+version = "0.1.0"
+edition = "2021"
+description = "Rust SDK for hiddenmark frequency-domain image watermarking"
+
+[dependencies]
+sha2 = "0.10"
+png = "0.17"
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "rust-embed"
+path = "../../tests/cross-language/rust-embed.rs"
+
+[[bin]]
+name = "rust-detect"
+path = "../../tests/cross-language/rust-detect.rs"

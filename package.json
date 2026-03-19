@@ -12,7 +12,9 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"benchmark": "npx tsx tests/benchmark.ts"
+		"benchmark": "npx tsx tests/benchmark.ts",
+		"migrate": "wrangler d1 migrations apply hiddenmark --local",
+		"migrate:remote": "wrangler d1 migrations apply hiddenmark --remote"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-auto": "^7.0.0",
