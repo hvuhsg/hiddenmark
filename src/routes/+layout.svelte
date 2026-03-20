@@ -1,9 +1,11 @@
 <script lang="ts">
 	import '../app.css';
+	import { page } from '$app/state';
 
 	let { children }: { children: any } = $props();
 
 	let showHow = $state(false);
+	let currentMedia = $derived((page.url.searchParams.get('media') as 'image' | 'audio') || 'image');
 
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') showHow = false;
@@ -20,7 +22,23 @@
 
 <nav class="border-b border-gray-200 bg-white">
 	<div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-		<a href="/" class="text-xl font-bold text-gray-900">HiddenMark</a>
+		<div class="flex items-center gap-6">
+			<a href="/" class="text-xl font-bold text-gray-900">HiddenMark</a>
+			<div class="flex gap-4">
+				<a
+					href="/?media=image"
+					class="text-sm font-medium transition-colors hover:text-gray-900 {currentMedia === 'image' ? 'text-gray-900' : 'text-gray-400'}"
+				>
+					Image
+				</a>
+				<a
+					href="/?media=audio"
+					class="text-sm font-medium transition-colors hover:text-gray-900 {currentMedia === 'audio' ? 'text-gray-900' : 'text-gray-400'}"
+				>
+					Audio
+				</a>
+			</div>
+		</div>
 		<button
 			type="button"
 			onclick={() => (showHow = true)}
@@ -30,6 +48,9 @@
 		</button>
 	</div>
 </nav>
+
+<!-- Colored accent bar below nav -->
+<div class="h-0.5 transition-colors {currentMedia === 'audio' ? 'bg-pink-400' : 'bg-blue-400'}"></div>
 
 <main class="mx-auto max-w-4xl px-4 py-10">
 	{@render children()}
