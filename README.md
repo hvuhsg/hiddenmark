@@ -1,42 +1,82 @@
-# sv
+# HiddenMark
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Invisible digital watermarking for images and audio. Embed and detect watermarks using frequency-domain techniques — entirely in the browser or via CLI and multi-language SDKs.
 
-## Creating a project
+## How It Works
 
-If you're seeing this, you've probably already done this step. Congrats!
+**Image watermarking** uses ring-based frequency modulation in FFT space. A deterministic pattern is generated from a secret key and embedded into the high-frequency rings of the image's Fourier transform, making the watermark invisible to the human eye but detectable with the correct key.
 
-```sh
-# create a new project
-npx sv create my-app
-```
+**Audio watermarking** uses spread-spectrum correlation with bandpass filtering (2–8 kHz). A pseudo-random noise sequence derived from the key is embedded into audio chunks, preserving audio quality while enabling reliable detection.
 
-To recreate this project with the same configuration:
+## Features
 
-```sh
-# recreate this project
-npx sv@0.12.7 create --template minimal --types ts --no-install .
-```
+- **Browser-based** — all processing happens client-side, no files are uploaded
+- **Image & Audio** — supports both image (PNG) and audio (WAV) watermarking
+- **Multi-language SDKs** — Go, Python, Rust, C++, Dart, Java, Kotlin, Swift
+- **Cross-language compatible** — watermarks embedded in one language can be detected in any other
+- **CLI tools** — embed and detect watermarks from the command line
 
-## Developing
+## Quick Start
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+### Web App
 
-```sh
+```bash
+npm install
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+Open the app in your browser to embed or detect watermarks interactively.
 
-To create a production version of your app:
+### CLI
 
-```sh
-npm run build
+```bash
+# Embed a watermark into an image
+npx tsx cli/embed.ts <input-image> <key-file> [output-image]
+
+# Detect a watermark in an image
+npx tsx cli/detect.ts <input-image> <key-file>
+
+# Embed a watermark into audio
+npx tsx cli/audio-embed.ts <input-audio> <key-file>
+
+# Detect a watermark in audio
+npx tsx cli/audio-detect.ts <input-audio> <key-file>
 ```
 
-You can preview the production build with `npm run preview`.
+## SDKs
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+Each SDK provides the same core watermarking functionality:
+
+| Language | Path |
+|----------|------|
+| Go | `sdks/go/` |
+| Python | `sdks/python/` |
+| Rust | `sdks/rust/` |
+| C++ | `sdks/cpp/` |
+| Dart | `sdks/dart/` |
+| Java | `sdks/java/` |
+| Kotlin | `sdks/kotlin/` |
+| Swift | `sdks/swift/` |
+
+## Development
+
+```bash
+npm run dev            # Start dev server
+npm run build          # Production build
+npm run check          # TypeScript & Svelte validation
+npm test               # Run tests
+npm run benchmark      # Performance benchmarks
+```
+
+### Database Migrations
+
+```bash
+npm run migrate          # Apply migrations locally
+npm run migrate:remote   # Apply migrations to production
+```
+
+## Tech Stack
+
+- **Frontend**: SvelteKit, Svelte 5, Tailwind CSS, TypeScript
+- **Deployment**: Cloudflare Pages + Workers + D1
+- **Core Algorithm**: Cooley-Tukey FFT (pure TypeScript, no native dependencies in browser)
