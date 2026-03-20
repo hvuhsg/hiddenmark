@@ -21,6 +21,7 @@
 	}
 
 	function onTouchMove(e: TouchEvent) {
+		e.preventDefault();
 		updatePos(e.touches[0].clientX);
 	}
 
@@ -59,7 +60,7 @@
 			<div
 				bind:this={container}
 				class="relative max-h-[80vh] max-w-[90vw] cursor-ew-resize select-none overflow-hidden rounded-lg shadow-2xl"
-				ontouchstart={startDrag}
+				ontouchstart={(e) => { e.preventDefault(); startDrag(); }}
 				ontouchmove={onTouchMove}
 				ontouchend={stopDrag}
 			>
