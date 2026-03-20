@@ -21,6 +21,7 @@
 	}
 
 	function onTouchMove(e: TouchEvent) {
+		e.preventDefault();
 		updatePos(e.touches[0].clientX);
 	}
 
@@ -43,7 +44,7 @@
 {#if open}
 	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
 	<div
-		class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-4"
+		class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-4 touch-none"
 		onclick={close}
 	>
 		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
@@ -59,7 +60,7 @@
 			<div
 				bind:this={container}
 				class="relative max-h-[80vh] max-w-[90vw] cursor-ew-resize select-none overflow-hidden rounded-lg shadow-2xl"
-				ontouchstart={startDrag}
+				ontouchstart={(e) => { e.preventDefault(); startDrag(); }}
 				ontouchmove={onTouchMove}
 				ontouchend={stopDrag}
 			>
