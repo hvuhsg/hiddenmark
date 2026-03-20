@@ -116,12 +116,12 @@
 			ondragleave={onDragLeave}
 			ondrop={onDrop}
 			class="relative rounded-lg border-2 border-dashed p-4 transition-colors {dragging
-				? 'border-blue-500 bg-blue-50'
+				? 'border-pink-500 bg-pink-50'
 				: 'border-gray-300 bg-white'}"
 		>
 			{#if dragging}
-				<div class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-blue-50/80">
-					<span class="text-base font-semibold text-blue-600">Drop audio files here</span>
+				<div class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-pink-50/80">
+					<span class="text-base font-semibold text-pink-600">Drop audio files here</span>
 				</div>
 			{/if}
 			<input
@@ -130,7 +130,7 @@
 				accept="audio/*"
 				multiple
 				onchange={onFileChange}
-				class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+				class="block w-full text-sm text-gray-500 file:mr-3 file:rounded-md file:border-0 file:bg-pink-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-pink-700 hover:file:bg-pink-100"
 			/>
 		</div>
 	</div>
@@ -143,7 +143,7 @@
 			type="password"
 			bind:value={passphrase}
 			placeholder="Enter your secret passphrase"
-			class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+			class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-pink-500 focus:outline-none focus:ring-1 focus:ring-pink-500"
 		/>
 		<p class="mt-1 text-xs text-gray-400">Keep this secret — you'll need it to verify the watermark later.</p>
 	</div>
@@ -152,7 +152,7 @@
 	<button
 		onclick={handleEmbed}
 		disabled={!canEmbed}
-		class="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+		class="w-full rounded-lg bg-pink-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-50"
 	>
 		{#if isProcessing}
 			<span class="inline-flex items-center gap-2">
@@ -186,7 +186,7 @@
 							{#if item.status === 'idle'}
 								<p class="text-xs text-gray-400">Ready</p>
 							{:else if item.status === 'processing'}
-								<p class="inline-flex items-center gap-1 text-xs text-blue-600">
+								<p class="inline-flex items-center gap-1 text-xs text-pink-600">
 									<svg class="h-3 w-3 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 										<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
 										<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>

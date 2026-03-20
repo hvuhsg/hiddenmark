@@ -7,10 +7,6 @@
 	let showHow = $state(false);
 	let currentMedia = $derived((page.url.searchParams.get('media') as 'image' | 'audio') || 'image');
 
-	const imageSvg = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2760%27 height=%2760%27%3E%3Crect x=%274%27 y=%274%27 width=%2752%27 height=%2752%27 rx=%274%27 fill=%27none%27 stroke=%27%232563eb%27 stroke-width=%271.5%27/%3E%3Crect x=%2714%27 y=%2714%27 width=%2732%27 height=%2732%27 rx=%272%27 fill=%27none%27 stroke=%27%232563eb%27 stroke-width=%271%27/%3E%3C/svg%3E";
-	const audioSvg = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27120%27 height=%2760%27%3E%3Cpath d=%27M0 30 Q10 10 20 30 T40 30 T60 30 T80 30 T100 30 T120 30%27 fill=%27none%27 stroke=%27%239333ea%27 stroke-width=%272%27/%3E%3Cpath d=%27M0 45 Q15 25 30 45 T60 45 T90 45 T120 45%27 fill=%27none%27 stroke=%27%239333ea%27 stroke-width=%271.5%27/%3E%3C/svg%3E";
-	let bgPattern = $derived(currentMedia === 'audio' ? audioSvg : imageSvg);
-
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') showHow = false;
 	}
@@ -54,14 +50,9 @@
 </nav>
 
 <!-- Colored accent bar below nav -->
-<div class="h-0.5 transition-colors {currentMedia === 'audio' ? 'bg-purple-400' : 'bg-blue-400'}"></div>
+<div class="h-0.5 transition-colors {currentMedia === 'audio' ? 'bg-pink-400' : 'bg-blue-400'}"></div>
 
-<!-- Subtle background pattern -->
-<main class="relative mx-auto max-w-4xl px-4 py-10">
-	<div
-		class="pointer-events-none fixed inset-0 -z-10 opacity-[0.07]"
-		style="background-image: url('{bgPattern}'); background-repeat: repeat;"
-	></div>
+<main class="mx-auto max-w-4xl px-4 py-10">
 	{@render children()}
 </main>
 
