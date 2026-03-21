@@ -76,7 +76,7 @@ pub fn build_ring_map(width: usize, height: usize, num_rings: usize) -> Vec<i16>
 }
 
 /// Embed watermark by modulating frequency magnitudes per ring (in-place).
-/// Only rings >= start_ring are modified (high frequencies).
+/// Only rings in [start_ring, end_ring) are modified.
 pub fn embed_watermark(
     channels: &mut [Vec<Complex>],
     width: usize,
@@ -84,8 +84,10 @@ pub fn embed_watermark(
     pattern: &[i8],
     strength: f64,
     start_ring: usize,
+    end_ring: usize,
 ) {
     let num_rings = pattern.len();
+    let effective_end = end_ring.min(num_rings);
     let ring_map = build_ring_map(width, height, num_rings);
 
     for channel in channels.iter_mut() {
@@ -94,8 +96,8 @@ pub fn embed_watermark(
 
         for i in 0..(width * height) {
             let ring = ring_map[i];
-            if ring < start_ring as i16 {
-                continue; // skip DC, low-frequency, and out-of-range (-1)
+            if ring < start_ring as i16 || ring >= effective_end as i16 {
+                continue;
             }
             let factor = 1.0 + strength * pattern[ring as usize] as f64;
             modified[i].re *= factor;
@@ -118,7 +120,7 @@ pub struct DetectResult {
 }
 
 /// Detect watermark by correlating ring magnitude deviations with expected pattern.
-/// Only examines rings >= start_ring (must match the value used during embed).
+/// Only examines rings in [start_ring, end_ring) — must match embed parameters.
 pub fn detect_watermark(
     channels: &[Vec<Complex>],
     width: usize,
@@ -126,8 +128,10 @@ pub fn detect_watermark(
     pattern: &[i8],
     threshold: f64,
     start_ring: usize,
+    end_ring: usize,
 ) -> DetectResult {
     let num_rings = pattern.len();
+    let effective_end = end_ring.min(num_rings);
     let ring_map = build_ring_map(width, height, num_rings);
 
     let mut ring_sum = vec![0.0f64; num_rings];
@@ -137,7 +141,7 @@ pub fn detect_watermark(
         let shifted = fft_shift(channel, width, height);
         for i in 0..(width * height) {
             let ring = ring_map[i];
-            if ring < start_ring as i16 {
+            if ring < start_ring as i16 || ring >= effective_end as i16 {
                 continue;
             }
             let mag = shifted[i].magnitude();
@@ -147,7 +151,7 @@ pub fn detect_watermark(
     }
 
     let mut avg_mag = vec![0.0f64; num_rings];
-    for i in start_ring..num_rings {
+    for i in start_ring..effective_end {
         avg_mag[i] = if ring_count[i] > 0.0 {
             ring_sum[i] / ring_count[i]
         } else {
@@ -155,12 +159,12 @@ pub fn detect_watermark(
         };
     }
 
-    // Deviation from local mean (window of +/-5 rings) -- only over high-freq rings
+    // Deviation from local mean (window of +/-5 rings)
     let window_size: i64 = 5;
     let mut deviation = vec![0.0f64; num_rings];
-    for i in start_ring..num_rings {
+    for i in start_ring..effective_end {
         let lo = (start_ring as i64).max(i as i64 - window_size) as usize;
-        let hi = ((num_rings - 1) as i64).min(i as i64 + window_size) as usize;
+        let hi = ((effective_end - 1) as i64).min(i as i64 + window_size) as usize;
         let mut local_sum = 0.0;
         let mut local_count = 0.0;
         for j in lo..=hi {
@@ -175,9 +179,8 @@ pub fn detect_watermark(
         };
     }
 
-    // Correlate only over high-frequency rings
-    let observed: Vec<f64> = (start_ring..num_rings).map(|i| deviation[i]).collect();
-    let expected: Vec<f64> = (start_ring..num_rings).map(|i| pattern[i] as f64).collect();
+    let observed: Vec<f64> = (start_ring..effective_end).map(|i| deviation[i]).collect();
+    let expected: Vec<f64> = (start_ring..effective_end).map(|i| pattern[i] as f64).collect();
 
     let correlation = pearson_correlation(&observed, &expected);
     DetectResult {

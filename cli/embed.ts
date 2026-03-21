@@ -64,7 +64,7 @@ async function main() {
     console.log(`  FFT channel ${c} done`);
   }
 
-  // Embed watermark
+  // Embed watermark using defaults from watermark.config.json
   console.log("Embedding watermark...");
   embedWatermark(channels, fftW, fftH, pattern);
 

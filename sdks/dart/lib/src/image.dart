@@ -96,16 +96,13 @@ Uint8List fftToImage(ImageFFTResult fftResult) {
 Uint8List embedFromPng(Uint8List pngData, String passphrase) {
   final fftResult = imageToFft(pngData);
   final seed = hashPassphrase(passphrase);
-  final pattern = generateRingPattern(seed, numRings: 300);
-  final startRing = pattern.length ~/ 2;
+  final pattern = generateRingPattern(seed);
 
   embedWatermark(
     fftResult.channels,
     fftResult.fftW,
     fftResult.fftH,
     pattern,
-    strength: 0.1,
-    startRing: startRing,
   );
 
   return fftToImage(fftResult);
@@ -115,15 +112,12 @@ Uint8List embedFromPng(Uint8List pngData, String passphrase) {
 DetectResult detectFromPng(Uint8List pngData, String passphrase) {
   final fftResult = imageToFft(pngData);
   final seed = hashPassphrase(passphrase);
-  final pattern = generateRingPattern(seed, numRings: 300);
-  final startRing = pattern.length ~/ 2;
+  final pattern = generateRingPattern(seed);
 
   return detectWatermark(
     fftResult.channels,
     fftResult.fftW,
     fftResult.fftH,
     pattern,
-    threshold: 0.3,
-    startRing: startRing,
   );
 }

@@ -12,6 +12,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"generate-config": "npx tsx scripts/generate-config.ts",
 		"benchmark": "npx tsx tests/benchmark.ts",
 		"migrate": "wrangler d1 migrations apply hiddenmark --local",
 		"migrate:remote": "wrangler d1 migrations apply hiddenmark --remote"

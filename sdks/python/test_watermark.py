@@ -50,15 +50,13 @@ def make_test_image(size: int = IMAGE_SIZE) -> bytes:
 
 def embed(img_buf: bytes, pattern: list[int]) -> bytes:
     channels, orig_w, orig_h, fft_w, fft_h = image_to_fft(img_buf)
-    start_ring = len(pattern) // 2
-    embed_watermark(channels, fft_w, fft_h, pattern, 0.1, start_ring)
+    embed_watermark(channels, fft_w, fft_h, pattern)
     return fft_to_image(channels, orig_w, orig_h, fft_w, fft_h)
 
 
 def detect(img_buf: bytes, pattern: list[int]):
     channels, _, _, fft_w, fft_h = image_to_fft(img_buf)
-    start_ring = len(pattern) // 2
-    return detect_watermark(channels, fft_w, fft_h, pattern, 0.3, start_ring)
+    return detect_watermark(channels, fft_w, fft_h, pattern)
 
 
 def test_detects_watermark_with_correct_key():

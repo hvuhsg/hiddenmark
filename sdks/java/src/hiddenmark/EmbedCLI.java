@@ -68,8 +68,7 @@ public class EmbedCLI {
         ImageUtil.FFTImage fftImg = ImageUtil.imageToFFT(original);
         byte[] seed = Watermark.hashPassphrase(passphrase);
         int[] pattern = Watermark.generateRingPattern(seed);
-        int startRing = pattern.length / 2;
-        Watermark.embedWatermark(fftImg.channels, fftImg.fftW, fftImg.fftH, pattern, 0.1, startRing);
+        Watermark.embedWatermark(fftImg.channels, fftImg.fftW, fftImg.fftH, pattern, Config.DEFAULT_STRENGTH, Config.DEFAULT_START_RING, Config.DEFAULT_END_RING);
         BufferedImage watermarked = ImageUtil.fftToImage(fftImg);
 
         ImageIO.write(watermarked, "png", new File(outputPath));

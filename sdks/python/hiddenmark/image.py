@@ -78,8 +78,7 @@ def embed_from_png(png_data: bytes, passphrase: str) -> bytes:
     channels, orig_w, orig_h, fft_w, fft_h = image_to_fft(png_data)
     seed = hash_passphrase(passphrase)
     pattern = generate_ring_pattern(seed, 300)
-    start_ring = len(pattern) // 2
-    embed_watermark(channels, fft_w, fft_h, pattern, 0.1, start_ring)
+    embed_watermark(channels, fft_w, fft_h, pattern)
     return fft_to_image(channels, orig_w, orig_h, fft_w, fft_h)
 
 
@@ -88,5 +87,4 @@ def detect_from_png(png_data: bytes, passphrase: str) -> DetectResult:
     channels, _, _, fft_w, fft_h = image_to_fft(png_data)
     seed = hash_passphrase(passphrase)
     pattern = generate_ring_pattern(seed, 300)
-    start_ring = len(pattern) // 2
-    return detect_watermark(channels, fft_w, fft_h, pattern, 0.3, start_ring)
+    return detect_watermark(channels, fft_w, fft_h, pattern)

@@ -36,7 +36,7 @@ public func hashPassphrase(_ passphrase: String) -> [UInt8] {
 }
 
 /// Generate a ring pattern of -1/+1 values from a SHA-256 seed.
-public func generateRingPattern(seed: [UInt8], numRings: Int = 300) -> [Int8] {
+public func generateRingPattern(seed: [UInt8], numRings: Int = WatermarkConfig.defaultNumRings) -> [Int8] {
     var prng = Xorshift128(seed: seed)
     var pattern = [Int8](repeating: 0, count: numRings)
     for i in 0..<numRings {
@@ -47,7 +47,7 @@ public func generateRingPattern(seed: [UInt8], numRings: Int = 300) -> [Int8] {
 
 /// Build a map from each pixel in the (shifted) FFT grid to its ring index.
 /// Returns -1 for pixels beyond numRings.
-public func buildRingMap(width: Int, height: Int, numRings: Int = 300) -> [Int16] {
+public func buildRingMap(width: Int, height: Int, numRings: Int = WatermarkConfig.defaultNumRings) -> [Int16] {
     var map_ = [Int16](repeating: 0, count: width * height)
     let cx = width >> 1
     let cy = height >> 1
@@ -67,17 +67,19 @@ public func buildRingMap(width: Int, height: Int, numRings: Int = 300) -> [Int16
 }
 
 /// Embed watermark by modulating frequency magnitudes per ring (in-place).
-/// Only rings >= startRing are modified (high frequencies).
+/// Only rings in [startRing, endRing) are modified.
 public func embedWatermark(
     channels: inout [[Complex]],
     width: Int,
     height: Int,
     pattern: [Int8],
-    strength: Double = 0.1,
-    startRing: Int? = nil
+    strength: Double = WatermarkConfig.defaultStrength,
+    startRing: Int? = nil,
+    endRing: Int? = nil
 ) {
     let numRings = pattern.count
-    let start = startRing ?? (numRings / 2)
+    let start = startRing ?? WatermarkConfig.defaultStartRing
+    let effectiveEnd = min(endRing ?? WatermarkConfig.defaultEndRing, numRings)
     let ringMap = buildRingMap(width: width, height: height, numRings: numRings)
     let total = width * height
 
@@ -87,7 +89,7 @@ public func embedWatermark(
 
         for i in 0..<total {
             let ring = ringMap[i]
-            if ring < Int16(start) { continue } // skip DC, low-frequency, and out-of-range (-1)
+            if ring < Int16(start) || ring >= Int16(effectiveEnd) { continue }
             let factor = 1.0 + strength * Double(pattern[Int(ring)])
             modified[i] = Complex(shifted[i].re * factor, shifted[i].im * factor)
         }
@@ -105,17 +107,19 @@ public struct DetectResult {
 }
 
 /// Detect watermark by correlating ring magnitude deviations with expected pattern.
-/// Only examines rings >= startRing (must match the value used during embed).
+/// Only examines rings in [startRing, endRing) — must match embed parameters.
 public func detectWatermark(
     channels: [[Complex]],
     width: Int,
     height: Int,
     pattern: [Int8],
-    threshold: Double = 0.3,
-    startRing: Int? = nil
+    threshold: Double = WatermarkConfig.defaultThreshold,
+    startRing: Int? = nil,
+    endRing: Int? = nil
 ) -> DetectResult {
     let numRings = pattern.count
-    let start = startRing ?? (numRings / 2)
+    let start = startRing ?? WatermarkConfig.defaultStartRing
+    let effectiveEnd = min(endRing ?? WatermarkConfig.defaultEndRing, numRings)
     let ringMap = buildRingMap(width: width, height: height, numRings: numRings)
     let total = width * height
 
@@ -126,7 +130,7 @@ public func detectWatermark(
         let shifted = fftShift(channels[c], width: width, height: height)
         for i in 0..<total {
             let ring = ringMap[i]
-            if ring < Int16(start) { continue }
+            if ring < Int16(start) || ring >= Int16(effectiveEnd) { continue }
             let mag = shifted[i].magnitude
             ringSum[Int(ring)] += mag
             ringCount[Int(ring)] += 1
@@ -134,7 +138,7 @@ public func detectWatermark(
     }
 
     var avgMag = [Double](repeating: 0, count: numRings)
-    for i in start..<numRings {
+    for i in start..<effectiveEnd {
         if ringCount[i] > 0 {
             avgMag[i] = ringSum[i] / ringCount[i]
         }
@@ -143,11 +147,11 @@ public func detectWatermark(
     // Deviation from local mean (window of ±5 rings)
     let windowSize = 5
     var deviation = [Double](repeating: 0, count: numRings)
-    for i in start..<numRings {
+    for i in start..<effectiveEnd {
         var localSum = 0.0
         var localCount = 0
         let jMin = max(start, i - windowSize)
-        let jMax = min(numRings - 1, i + windowSize)
+        let jMax = min(effectiveEnd - 1, i + windowSize)
         for j in jMin...jMax {
             localSum += avgMag[j]
             localCount += 1
@@ -158,10 +162,9 @@ public func detectWatermark(
         }
     }
 
-    // Correlate only over high-frequency rings
     var observed = [Double]()
     var expected = [Double]()
-    for i in start..<numRings {
+    for i in start..<effectiveEnd {
         observed.append(deviation[i])
         expected.append(Double(pattern[i]))
     }

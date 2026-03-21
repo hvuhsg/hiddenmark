@@ -46,7 +46,7 @@ async function main() {
     console.log(`  FFT channel ${c} done`);
   }
 
-  // Detect watermark
+  // Detect watermark using defaults from watermark.config.json
   console.log("Detecting watermark...");
   const result = detectWatermark(channels, fftW, fftH, pattern);
 

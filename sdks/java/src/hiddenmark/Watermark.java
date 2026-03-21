@@ -104,11 +104,12 @@ public class Watermark {
 
     /**
      * Embed watermark by modulating frequency magnitudes per ring (in-place).
-     * Only rings >= startRing are modified.
+     * Only rings in [startRing, endRing) are modified.
      */
     public static void embedWatermark(double[][][] channels, int width, int height,
-                                       int[] pattern, double strength, int startRing) {
+                                       int[] pattern, double strength, int startRing, int endRing) {
         int numRings = pattern.length;
+        int effectiveEnd = Math.min(endRing, numRings);
         short[] ringMap = buildRingMap(width, height, numRings);
 
         for (int c = 0; c < channels.length; c++) {
@@ -116,7 +117,7 @@ public class Watermark {
 
             for (int i = 0; i < width * height; i++) {
                 short ring = ringMap[i];
-                if (ring < startRing) continue; // skip DC, low-frequency, and out-of-range (-1)
+                if (ring < startRing || ring >= effectiveEnd) continue;
                 double factor = 1.0 + strength * pattern[ring];
                 shifted[i] = new double[]{shifted[i][0] * factor, shifted[i][1] * factor};
             }
@@ -142,11 +143,12 @@ public class Watermark {
 
     /**
      * Detect watermark by correlating ring magnitude deviations with expected pattern.
-     * Only examines rings >= startRing.
+     * Only examines rings in [startRing, endRing) — must match embed parameters.
      */
     public static DetectResult detectWatermark(double[][][] channels, int width, int height,
-                                                int[] pattern, double threshold, int startRing) {
+                                                int[] pattern, double threshold, int startRing, int endRing) {
         int numRings = pattern.length;
+        int effectiveEnd = Math.min(endRing, numRings);
         short[] ringMap = buildRingMap(width, height, numRings);
 
         double[] ringSum = new double[numRings];
@@ -156,7 +158,7 @@ public class Watermark {
             double[][] shifted = FFT.fftShift(channels[c], width, height);
             for (int i = 0; i < width * height; i++) {
                 short ring = ringMap[i];
-                if (ring < startRing) continue;
+                if (ring < startRing || ring >= effectiveEnd) continue;
                 double mag = Math.sqrt(shifted[i][0] * shifted[i][0] + shifted[i][1] * shifted[i][1]);
                 ringSum[ring] += mag;
                 ringCount[ring] += 1;
@@ -164,7 +166,7 @@ public class Watermark {
         }
 
         double[] avgMag = new double[numRings];
-        for (int i = startRing; i < numRings; i++) {
+        for (int i = startRing; i < effectiveEnd; i++) {
             if (ringCount[i] > 0) {
                 avgMag[i] = ringSum[i] / ringCount[i];
             }
@@ -173,11 +175,11 @@ public class Watermark {
         // Deviation from local mean (window of +/-5 rings)
         int windowSize = 5;
         double[] deviation = new double[numRings];
-        for (int i = startRing; i < numRings; i++) {
+        for (int i = startRing; i < effectiveEnd; i++) {
             double localSum = 0;
             int localCount = 0;
             int jMin = Math.max(startRing, i - windowSize);
-            int jMax = Math.min(numRings - 1, i + windowSize);
+            int jMax = Math.min(effectiveEnd - 1, i + windowSize);
             for (int j = jMin; j <= jMax; j++) {
                 localSum += avgMag[j];
                 localCount++;
@@ -188,11 +190,10 @@ public class Watermark {
             }
         }
 
-        // Correlate only over high-frequency rings
-        int len = numRings - startRing;
+        int len = effectiveEnd - startRing;
         double[] observed = new double[len];
         double[] expected = new double[len];
-        for (int i = startRing; i < numRings; i++) {
+        for (int i = startRing; i < effectiveEnd; i++) {
             observed[i - startRing] = deviation[i];
             expected[i - startRing] = pattern[i];
         }

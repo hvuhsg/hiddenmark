@@ -98,8 +98,7 @@ public class ImageUtil {
         FFTImage img = imageToFFT(pngFile);
         byte[] seed = Watermark.hashPassphrase(passphrase);
         int[] pattern = Watermark.generateRingPattern(seed);
-        int startRing = pattern.length / 2;
-        Watermark.embedWatermark(img.channels, img.fftW, img.fftH, pattern, 0.1, startRing);
+        Watermark.embedWatermark(img.channels, img.fftW, img.fftH, pattern, Config.DEFAULT_STRENGTH, Config.DEFAULT_START_RING, Config.DEFAULT_END_RING);
         return fftToImage(img);
     }
 
@@ -108,8 +107,7 @@ public class ImageUtil {
         FFTImage img = imageToFFT(pngFile);
         byte[] seed = Watermark.hashPassphrase(passphrase);
         int[] pattern = Watermark.generateRingPattern(seed);
-        int startRing = pattern.length / 2;
-        return Watermark.detectWatermark(img.channels, img.fftW, img.fftH, pattern, 0.3, startRing);
+        return Watermark.detectWatermark(img.channels, img.fftW, img.fftH, pattern, Config.DEFAULT_THRESHOLD, Config.DEFAULT_START_RING, Config.DEFAULT_END_RING);
     }
 
     /** Write a BufferedImage as PNG to a file. */

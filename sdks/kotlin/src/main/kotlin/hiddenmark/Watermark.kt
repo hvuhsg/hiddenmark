@@ -46,7 +46,7 @@ fun hashPassphrase(passphrase: String): ByteArray {
 }
 
 /** Generate a ring pattern of -1/+1 values from a SHA-256 seed. */
-fun generateRingPattern(seed: ByteArray, numRings: Int = 300): IntArray {
+fun generateRingPattern(seed: ByteArray, numRings: Int = Config.DEFAULT_NUM_RINGS): IntArray {
     val prng = Xorshift128(seed)
     val pattern = IntArray(numRings)
     for (i in 0 until numRings) {
@@ -59,7 +59,7 @@ fun generateRingPattern(seed: ByteArray, numRings: Int = 300): IntArray {
 }
 
 /** Build a map from each pixel in the (shifted) FFT grid to its ring index. Returns -1 for out-of-range. */
-fun buildRingMap(width: Int, height: Int, numRings: Int = 300): ShortArray {
+fun buildRingMap(width: Int, height: Int, numRings: Int = Config.DEFAULT_NUM_RINGS): ShortArray {
     val map = ShortArray(width * height)
     val cx = width shr 1
     val cy = height shr 1
@@ -78,16 +78,19 @@ fun buildRingMap(width: Int, height: Int, numRings: Int = 300): ShortArray {
     return map
 }
 
-/** Embed watermark by modulating frequency magnitudes per ring (in-place). */
+/** Embed watermark by modulating frequency magnitudes per ring (in-place).
+ *  Only rings in [startRing, endRing) are modified. */
 fun embedWatermark(
     channels: Array<Array<Complex>>,
     width: Int,
     height: Int,
     pattern: IntArray,
-    strength: Double = 0.1,
-    startRing: Int = pattern.size / 2
+    strength: Double = Config.DEFAULT_STRENGTH,
+    startRing: Int = Config.DEFAULT_START_RING,
+    endRing: Int = Config.DEFAULT_END_RING
 ) {
     val numRings = pattern.size
+    val effectiveEnd = minOf(endRing, numRings)
     val ringMap = buildRingMap(width, height, numRings)
 
     for (c in channels.indices) {
@@ -95,7 +98,7 @@ fun embedWatermark(
 
         for (i in 0 until width * height) {
             val ring = ringMap[i].toInt()
-            if (ring < startRing) continue // skip DC, low-frequency, and out-of-range (-1)
+            if (ring < startRing || ring >= effectiveEnd) continue
             val factor = 1.0 + strength * pattern[ring]
             shifted[i] = complex(shifted[i][0] * factor, shifted[i][1] * factor)
         }
@@ -113,16 +116,19 @@ data class DetectResult(
     val present: Boolean
 )
 
-/** Detect watermark by correlating ring magnitude deviations with expected pattern. */
+/** Detect watermark by correlating ring magnitude deviations with expected pattern.
+ *  Only examines rings in [startRing, endRing) — must match embed parameters. */
 fun detectWatermark(
     channels: Array<Array<Complex>>,
     width: Int,
     height: Int,
     pattern: IntArray,
-    threshold: Double = 0.3,
-    startRing: Int = pattern.size / 2
+    threshold: Double = Config.DEFAULT_THRESHOLD,
+    startRing: Int = Config.DEFAULT_START_RING,
+    endRing: Int = Config.DEFAULT_END_RING
 ): DetectResult {
     val numRings = pattern.size
+    val effectiveEnd = minOf(endRing, numRings)
     val ringMap = buildRingMap(width, height, numRings)
 
     val ringSum = DoubleArray(numRings)
@@ -132,7 +138,7 @@ fun detectWatermark(
         val shifted = fftShift(channels[c], width, height)
         for (i in 0 until width * height) {
             val ring = ringMap[i].toInt()
-            if (ring < startRing) continue
+            if (ring < startRing || ring >= effectiveEnd) continue
             val mag = complexMag(shifted[i])
             ringSum[ring] += mag
             ringCount[ring] += 1.0
@@ -140,7 +146,7 @@ fun detectWatermark(
     }
 
     val avgMag = DoubleArray(numRings)
-    for (i in startRing until numRings) {
+    for (i in startRing until effectiveEnd) {
         if (ringCount[i] > 0) {
             avgMag[i] = ringSum[i] / ringCount[i]
         }
@@ -149,11 +155,11 @@ fun detectWatermark(
     // Deviation from local mean (window of +/-5 rings)
     val windowSize = 5
     val deviation = DoubleArray(numRings)
-    for (i in startRing until numRings) {
+    for (i in startRing until effectiveEnd) {
         var localSum = 0.0
         var localCount = 0
         val jMin = maxOf(startRing, i - windowSize)
-        val jMax = minOf(numRings - 1, i + windowSize)
+        val jMax = minOf(effectiveEnd - 1, i + windowSize)
         for (j in jMin..jMax) {
             localSum += avgMag[j]
             localCount++
@@ -164,10 +170,9 @@ fun detectWatermark(
         }
     }
 
-    // Correlate only over high-frequency rings
     val observed = mutableListOf<Double>()
     val expected = mutableListOf<Double>()
-    for (i in startRing until numRings) {
+    for (i in startRing until effectiveEnd) {
         observed.add(deviation[i])
         expected.add(pattern[i].toDouble())
     }

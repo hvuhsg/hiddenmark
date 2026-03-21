@@ -8,6 +8,7 @@
 import { fft2d, nextPow2, type Complex } from './fft.js';
 import { fft2dGPU, isWebGPUSupported } from './fft-gpu.js';
 import { embedWatermark, detectWatermark, generateRingPattern, hashPassphrase } from './watermark.js';
+import { DEFAULT_STRENGTH, DEFAULT_START_RING, DEFAULT_END_RING } from './config.js';
 
 // ─── message types ────────────────────────────────────────────────────────────
 
@@ -128,13 +129,17 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
 		const pattern = generateRingPattern(seed);
 		const { channels, fftW, fftH } = await pixelsToChannels(pixels, width, height);
 
+		const strength = DEFAULT_STRENGTH;
+		const startRing = DEFAULT_START_RING;
+		const endRing = DEFAULT_END_RING;
+
 		if (type === 'embed') {
-			embedWatermark(channels, fftW, fftH, pattern);
+			embedWatermark(channels, fftW, fftH, pattern, strength, startRing, endRing);
 			const result = await channelsToPixels(channels, fftW, fftH, width, height);
 			const response: EmbedResponse = { type: 'embed', buffer: result.buffer, width, height };
 			(self as unknown as Worker).postMessage(response, [result.buffer]);
 		} else {
-			const result = detectWatermark(channels, fftW, fftH, pattern);
+			const result = detectWatermark(channels, fftW, fftH, pattern, undefined, startRing, endRing);
 			const response: DetectResponse = { type: 'detect', ...result };
 			(self as unknown as Worker).postMessage(response);
 		}

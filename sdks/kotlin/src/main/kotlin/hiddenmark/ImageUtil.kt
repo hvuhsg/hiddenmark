@@ -85,8 +85,7 @@ fun embedFromPNG(pngData: ByteArray, passphrase: String): ByteArray {
     val fftImage = imageToFFT(pngData)
     val seed = hashPassphrase(passphrase)
     val pattern = generateRingPattern(seed)
-    val startRing = pattern.size / 2
-    embedWatermark(fftImage.channels, fftImage.fftW, fftImage.fftH, pattern, 0.1, startRing)
+    embedWatermark(fftImage.channels, fftImage.fftW, fftImage.fftH, pattern)
     return fftToImage(fftImage)
 }
 
@@ -95,6 +94,5 @@ fun detectFromPNG(pngData: ByteArray, passphrase: String): DetectResult {
     val fftImage = imageToFFT(pngData)
     val seed = hashPassphrase(passphrase)
     val pattern = generateRingPattern(seed)
-    val startRing = pattern.size / 2
-    return detectWatermark(fftImage.channels, fftImage.fftW, fftImage.fftH, pattern, 0.3, startRing)
+    return detectWatermark(fftImage.channels, fftImage.fftW, fftImage.fftH, pattern)
 }
