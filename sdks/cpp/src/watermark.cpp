@@ -1,4 +1,5 @@
 #include "hiddenmark/watermark.hpp"
+#include "hiddenmark/config.hpp"
 #include "sha256.hpp"
 #include <cmath>
 #include <cstring>
@@ -81,8 +82,8 @@ void embed_watermark(std::vector<std::vector<Complex>>& channels,
                      int start_ring,
                      int end_ring) {
     int num_rings = static_cast<int>(pattern.size());
-    if (start_ring < 0) start_ring = 110;
-    if (end_ring < 0) end_ring = 150;
+    if (start_ring < 0) start_ring = DEFAULT_START_RING;
+    if (end_ring < 0) end_ring = DEFAULT_END_RING;
     int effective_end = std::min(end_ring, num_rings);
 
     auto ring_map = build_ring_map(width, height, num_rings);
@@ -113,8 +114,8 @@ DetectResult detect_watermark(const std::vector<std::vector<Complex>>& channels,
                               int start_ring,
                               int end_ring) {
     int num_rings = static_cast<int>(pattern.size());
-    if (start_ring < 0) start_ring = 110;
-    if (end_ring < 0) end_ring = 150;
+    if (start_ring < 0) start_ring = DEFAULT_START_RING;
+    if (end_ring < 0) end_ring = DEFAULT_END_RING;
     int effective_end = std::min(end_ring, num_rings);
 
     auto ring_map = build_ring_map(width, height, num_rings);

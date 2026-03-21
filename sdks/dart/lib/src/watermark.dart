@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'config.dart';
 import 'fft.dart';
 
 /// Hash a passphrase to SHA-256 bytes.
@@ -37,7 +38,7 @@ int Function() _createPrngFromSeed(Uint8List seed) {
 }
 
 /// Generate a ring pattern of -1/+1 values from a SHA-256 seed.
-List<int> generateRingPattern(Uint8List seed, {int numRings = 300}) {
+List<int> generateRingPattern(Uint8List seed, {int numRings = defaultNumRings}) {
   final prng = _createPrngFromSeed(seed);
   final pattern = List<int>.filled(numRings, 0);
   for (int i = 0; i < numRings; i++) {
@@ -48,7 +49,7 @@ List<int> generateRingPattern(Uint8List seed, {int numRings = 300}) {
 
 /// Build a map from each pixel in the (shifted) FFT grid to its ring index.
 /// Returns -1 for pixels beyond numRings.
-List<int> buildRingMap(int width, int height, {int numRings = 300}) {
+List<int> buildRingMap(int width, int height, {int numRings = defaultNumRings}) {
   final map = List<int>.filled(width * height, 0);
   final cx = width >> 1;
   final cy = height >> 1;
@@ -74,12 +75,12 @@ void embedWatermark(
   int width,
   int height,
   List<int> pattern, {
-  double strength = 0.12,
+  double strength = defaultStrength,
   int? startRing,
   int? endRing,
 }) {
-  startRing ??= 110;
-  endRing ??= 150;
+  startRing ??= defaultStartRing;
+  endRing ??= defaultEndRing;
   final numRings = pattern.length;
   final effectiveEnd = endRing < numRings ? endRing : numRings;
   final ringMap = buildRingMap(width, height, numRings: numRings);
@@ -127,12 +128,12 @@ DetectResult detectWatermark(
   int width,
   int height,
   List<int> pattern, {
-  double threshold = 0.3,
+  double threshold = defaultThreshold,
   int? startRing,
   int? endRing,
 }) {
-  startRing ??= 110;
-  endRing ??= 150;
+  startRing ??= defaultStartRing;
+  endRing ??= defaultEndRing;
   final numRings = pattern.length;
   final effectiveEnd = endRing < numRings ? endRing : numRings;
   final ringMap = buildRingMap(width, height, numRings: numRings);

@@ -58,7 +58,7 @@ func embed(imgBuf []byte, pattern []int8) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	EmbedWatermark(channels, fftW, fftH, pattern, 0.12, 110, 150)
+	EmbedWatermark(channels, fftW, fftH, pattern, DefaultStrength, DefaultStartRing, DefaultEndRing)
 	return FFTToImage(channels, origW, origH, fftW, fftH)
 }
 
@@ -67,7 +67,7 @@ func detect(imgBuf []byte, pattern []int8) (DetectResult, error) {
 	if err != nil {
 		return DetectResult{}, err
 	}
-	return DetectWatermark(channels, fftW, fftH, pattern, 0.3, 110, 150), nil
+	return DetectWatermark(channels, fftW, fftH, pattern, DefaultThreshold, DefaultStartRing, DefaultEndRing), nil
 }
 
 func TestWatermarkCorrectness(t *testing.T) {

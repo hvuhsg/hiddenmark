@@ -46,7 +46,7 @@ fun hashPassphrase(passphrase: String): ByteArray {
 }
 
 /** Generate a ring pattern of -1/+1 values from a SHA-256 seed. */
-fun generateRingPattern(seed: ByteArray, numRings: Int = 300): IntArray {
+fun generateRingPattern(seed: ByteArray, numRings: Int = Config.DEFAULT_NUM_RINGS): IntArray {
     val prng = Xorshift128(seed)
     val pattern = IntArray(numRings)
     for (i in 0 until numRings) {
@@ -59,7 +59,7 @@ fun generateRingPattern(seed: ByteArray, numRings: Int = 300): IntArray {
 }
 
 /** Build a map from each pixel in the (shifted) FFT grid to its ring index. Returns -1 for out-of-range. */
-fun buildRingMap(width: Int, height: Int, numRings: Int = 300): ShortArray {
+fun buildRingMap(width: Int, height: Int, numRings: Int = Config.DEFAULT_NUM_RINGS): ShortArray {
     val map = ShortArray(width * height)
     val cx = width shr 1
     val cy = height shr 1
@@ -85,9 +85,9 @@ fun embedWatermark(
     width: Int,
     height: Int,
     pattern: IntArray,
-    strength: Double = 0.12,
-    startRing: Int = 110,
-    endRing: Int = 150
+    strength: Double = Config.DEFAULT_STRENGTH,
+    startRing: Int = Config.DEFAULT_START_RING,
+    endRing: Int = Config.DEFAULT_END_RING
 ) {
     val numRings = pattern.size
     val effectiveEnd = minOf(endRing, numRings)
@@ -123,9 +123,9 @@ fun detectWatermark(
     width: Int,
     height: Int,
     pattern: IntArray,
-    threshold: Double = 0.3,
-    startRing: Int = 110,
-    endRing: Int = 150
+    threshold: Double = Config.DEFAULT_THRESHOLD,
+    startRing: Int = Config.DEFAULT_START_RING,
+    endRing: Int = Config.DEFAULT_END_RING
 ): DetectResult {
     val numRings = pattern.size
     val effectiveEnd = minOf(endRing, numRings)

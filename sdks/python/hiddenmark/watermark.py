@@ -7,6 +7,13 @@ import math
 from dataclasses import dataclass
 
 from .fft import fft_shift
+from .config import (
+    DEFAULT_STRENGTH,
+    DEFAULT_START_RING,
+    DEFAULT_END_RING,
+    DEFAULT_THRESHOLD,
+    DEFAULT_NUM_RINGS,
+)
 
 
 class _Xorshift128:
@@ -37,7 +44,7 @@ def hash_passphrase(passphrase: str) -> bytes:
     return hashlib.sha256(passphrase.encode("utf-8")).digest()
 
 
-def generate_ring_pattern(seed: bytes, num_rings: int = 300) -> list[int]:
+def generate_ring_pattern(seed: bytes, num_rings: int = DEFAULT_NUM_RINGS) -> list[int]:
     """Generate a ring pattern of -1/+1 values from a SHA-256 seed."""
     prng = _Xorshift128(seed)
     pattern = []
@@ -46,7 +53,7 @@ def generate_ring_pattern(seed: bytes, num_rings: int = 300) -> list[int]:
     return pattern
 
 
-def build_ring_map(width: int, height: int, num_rings: int = 300) -> list[int]:
+def build_ring_map(width: int, height: int, num_rings: int = DEFAULT_NUM_RINGS) -> list[int]:
     """Map each pixel in the (shifted) FFT grid to its ring index. -1 if beyond."""
     ring_map = [0] * (width * height)
     cx = width >> 1
@@ -69,7 +76,7 @@ def embed_watermark(
     width: int,
     height: int,
     pattern: list[int],
-    strength: float = 0.12,
+    strength: float = DEFAULT_STRENGTH,
     start_ring: int | None = None,
     end_ring: int | None = None,
 ) -> None:
@@ -79,9 +86,9 @@ def embed_watermark(
     """
     num_rings = len(pattern)
     if start_ring is None:
-        start_ring = 110
+        start_ring = DEFAULT_START_RING
     if end_ring is None:
-        end_ring = 150
+        end_ring = DEFAULT_END_RING
     effective_end = min(end_ring, num_rings)
     ring_map = build_ring_map(width, height, num_rings)
 
@@ -112,7 +119,7 @@ def detect_watermark(
     width: int,
     height: int,
     pattern: list[int],
-    threshold: float = 0.3,
+    threshold: float = DEFAULT_THRESHOLD,
     start_ring: int | None = None,
     end_ring: int | None = None,
 ) -> DetectResult:
@@ -122,9 +129,9 @@ def detect_watermark(
     """
     num_rings = len(pattern)
     if start_ring is None:
-        start_ring = 110
+        start_ring = DEFAULT_START_RING
     if end_ring is None:
-        end_ring = 150
+        end_ring = DEFAULT_END_RING
     effective_end = min(end_ring, num_rings)
     ring_map = build_ring_map(width, height, num_rings)
 

@@ -7,6 +7,11 @@ import {
 	generateRingPattern,
 	hashPassphrase
 } from '../src/lib/watermark/watermark.js';
+import {
+	DEFAULT_STRENGTH,
+	DEFAULT_START_RING,
+	DEFAULT_END_RING,
+} from '../src/lib/watermark/config.js';
 
 // ─── constants ─────────────────────────────────────────────────────────────────
 
@@ -379,9 +384,9 @@ describe('watermark robustness — social media & messaging app compression', ()
 	// Concentrating the signal in fewer rings also boosts detection correlation.
 
 	const SOURCE_SIZE = 1024;
-	const EMBED_STRENGTH = 0.12;
-	const EMBED_START_RING = 110;
-	const EMBED_END_RING = 150;
+	const EMBED_STRENGTH = DEFAULT_STRENGTH;
+	const EMBED_START_RING = DEFAULT_START_RING;
+	const EMBED_END_RING = DEFAULT_END_RING;
 
 	let watermarked: Buffer;
 	let pattern: Int8Array;

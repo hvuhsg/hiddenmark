@@ -1,6 +1,13 @@
 // Platform-agnostic watermark algorithm — no Node.js or browser-specific APIs
 import type { Complex } from './fft.js';
 import { fftShift } from './fft.js';
+import {
+	DEFAULT_STRENGTH,
+	DEFAULT_START_RING,
+	DEFAULT_END_RING,
+	DEFAULT_THRESHOLD,
+	DEFAULT_NUM_RINGS
+} from './config.js';
 
 /** xorshift128 PRNG seeded from first 16 bytes of a hash. */
 export function createPrngFromSeed(seed: Uint8Array): () => number {
@@ -25,7 +32,7 @@ export function createPrngFromSeed(seed: Uint8Array): () => number {
 }
 
 /** Generate a ring pattern of -1/+1 values from a SHA-256 seed. */
-export function generateRingPattern(seed: Uint8Array, numRings = 300): Int8Array {
+export function generateRingPattern(seed: Uint8Array, numRings = DEFAULT_NUM_RINGS): Int8Array {
 	const prng = createPrngFromSeed(seed);
 	const pattern = new Int8Array(numRings);
 	for (let i = 0; i < numRings; i++) {
@@ -38,7 +45,7 @@ export function generateRingPattern(seed: Uint8Array, numRings = 300): Int8Array
  * Build a map from each pixel in the (shifted) FFT grid to its ring index.
  * Returns -1 for pixels beyond numRings.
  */
-export function buildRingMap(width: number, height: number, numRings = 300): Int16Array {
+export function buildRingMap(width: number, height: number, numRings = DEFAULT_NUM_RINGS): Int16Array {
 	const map = new Int16Array(width * height);
 	const cx = width >> 1;
 	const cy = height >> 1;
@@ -67,9 +74,9 @@ export function embedWatermark(
 	width: number,
 	height: number,
 	pattern: Int8Array,
-	strength = 0.12,
-	startRing = 110,
-	endRing = 150
+	strength = DEFAULT_STRENGTH,
+	startRing = DEFAULT_START_RING,
+	endRing = DEFAULT_END_RING
 ): void {
 	const numRings = pattern.length;
 	const ringMap = buildRingMap(width, height, numRings);
@@ -100,9 +107,9 @@ export function detectWatermark(
 	width: number,
 	height: number,
 	pattern: Int8Array,
-	threshold = 0.3,
-	startRing = 110,
-	endRing = 150
+	threshold = DEFAULT_THRESHOLD,
+	startRing = DEFAULT_START_RING,
+	endRing = DEFAULT_END_RING
 ): { correlation: number; confidence: number; present: boolean } {
 	const numRings = pattern.length;
 	const ringMap = buildRingMap(width, height, numRings);

@@ -8,6 +8,7 @@
 import { fft2d, nextPow2, type Complex } from './fft.js';
 import { fft2dGPU, isWebGPUSupported } from './fft-gpu.js';
 import { embedWatermark, detectWatermark, generateRingPattern, hashPassphrase } from './watermark.js';
+import { DEFAULT_STRENGTH, DEFAULT_START_RING, DEFAULT_END_RING } from './config.js';
 
 // ─── message types ────────────────────────────────────────────────────────────
 
@@ -128,12 +129,9 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
 		const pattern = generateRingPattern(seed);
 		const { channels, fftW, fftH } = await pixelsToChannels(pixels, width, height);
 
-		// Embed in a narrow mid-frequency band (rings 80–150 of 300) with default
-		// strength. This band is high enough to be imperceptible but low enough to
-		// survive aggressive JPEG re-compression by social networks and messaging apps.
-		const strength = 0.12;
-		const startRing = 110;
-		const endRing = 150;
+		const strength = DEFAULT_STRENGTH;
+		const startRing = DEFAULT_START_RING;
+		const endRing = DEFAULT_END_RING;
 
 		if (type === 'embed') {
 			embedWatermark(channels, fftW, fftH, pattern, strength, startRing, endRing);

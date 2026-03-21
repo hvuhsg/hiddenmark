@@ -36,7 +36,7 @@ public func hashPassphrase(_ passphrase: String) -> [UInt8] {
 }
 
 /// Generate a ring pattern of -1/+1 values from a SHA-256 seed.
-public func generateRingPattern(seed: [UInt8], numRings: Int = 300) -> [Int8] {
+public func generateRingPattern(seed: [UInt8], numRings: Int = WatermarkConfig.defaultNumRings) -> [Int8] {
     var prng = Xorshift128(seed: seed)
     var pattern = [Int8](repeating: 0, count: numRings)
     for i in 0..<numRings {
@@ -47,7 +47,7 @@ public func generateRingPattern(seed: [UInt8], numRings: Int = 300) -> [Int8] {
 
 /// Build a map from each pixel in the (shifted) FFT grid to its ring index.
 /// Returns -1 for pixels beyond numRings.
-public func buildRingMap(width: Int, height: Int, numRings: Int = 300) -> [Int16] {
+public func buildRingMap(width: Int, height: Int, numRings: Int = WatermarkConfig.defaultNumRings) -> [Int16] {
     var map_ = [Int16](repeating: 0, count: width * height)
     let cx = width >> 1
     let cy = height >> 1
@@ -73,13 +73,13 @@ public func embedWatermark(
     width: Int,
     height: Int,
     pattern: [Int8],
-    strength: Double = 0.12,
+    strength: Double = WatermarkConfig.defaultStrength,
     startRing: Int? = nil,
     endRing: Int? = nil
 ) {
     let numRings = pattern.count
-    let start = startRing ?? 110
-    let effectiveEnd = min(endRing ?? 150, numRings)
+    let start = startRing ?? WatermarkConfig.defaultStartRing
+    let effectiveEnd = min(endRing ?? WatermarkConfig.defaultEndRing, numRings)
     let ringMap = buildRingMap(width: width, height: height, numRings: numRings)
     let total = width * height
 
@@ -113,13 +113,13 @@ public func detectWatermark(
     width: Int,
     height: Int,
     pattern: [Int8],
-    threshold: Double = 0.3,
+    threshold: Double = WatermarkConfig.defaultThreshold,
     startRing: Int? = nil,
     endRing: Int? = nil
 ) -> DetectResult {
     let numRings = pattern.count
-    let start = startRing ?? 110
-    let effectiveEnd = min(endRing ?? 150, numRings)
+    let start = startRing ?? WatermarkConfig.defaultStartRing
+    let effectiveEnd = min(endRing ?? WatermarkConfig.defaultEndRing, numRings)
     let ringMap = buildRingMap(width: width, height: height, numRings: numRings)
     let total = width * height
 

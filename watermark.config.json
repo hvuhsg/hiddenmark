@@ -1,0 +1,7 @@
+{
+  "strength": 0.12,
+  "startRing": 110,
+  "endRing": 150,
+  "threshold": 0.3,
+  "numRings": 300
+}

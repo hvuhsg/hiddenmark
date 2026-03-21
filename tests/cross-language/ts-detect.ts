@@ -46,7 +46,7 @@ async function main() {
 	const img = await bufferToFFT(buf as unknown as Buffer);
 	const seed = await hashPassphrase(passphrase);
 	const pattern = generateRingPattern(seed);
-	const result = detectWatermark(img.channels, img.fftW, img.fftH, pattern, 0.3, 110, 150);
+	const result = detectWatermark(img.channels, img.fftW, img.fftH, pattern);
 
 	console.log(JSON.stringify(result));
 }
