@@ -345,9 +345,8 @@ public func fftToImage(channels: [[Complex]], origW: Int, origH: Int, fftW: Int,
 public func embedFromPNG(pngData: Data, passphrase: String) throws -> Data {
     var (channels, origW, origH, fftW, fftH) = try imageToFFT(pngData: pngData)
     let seed = hashPassphrase(passphrase)
-    let pattern = generateRingPattern(seed: seed, numRings: 300)
-    let startRing = pattern.count / 2
-    embedWatermark(channels: &channels, width: fftW, height: fftH, pattern: pattern, strength: 0.1, startRing: startRing)
+    let pattern = generateRingPattern(seed: seed)
+    embedWatermark(channels: &channels, width: fftW, height: fftH, pattern: pattern)
     return try fftToImage(channels: channels, origW: origW, origH: origH, fftW: fftW, fftH: fftH)
 }
 
@@ -355,9 +354,8 @@ public func embedFromPNG(pngData: Data, passphrase: String) throws -> Data {
 public func detectFromPNG(pngData: Data, passphrase: String) throws -> DetectResult {
     let (channels, _, _, fftW, fftH) = try imageToFFT(pngData: pngData)
     let seed = hashPassphrase(passphrase)
-    let pattern = generateRingPattern(seed: seed, numRings: 300)
-    let startRing = pattern.count / 2
-    return detectWatermark(channels: channels, width: fftW, height: fftH, pattern: pattern, threshold: 0.3, startRing: startRing)
+    let pattern = generateRingPattern(seed: seed)
+    return detectWatermark(channels: channels, width: fftW, height: fftH, pattern: pattern)
 }
 
 private func clampByte(_ v: Double) -> UInt8 {
