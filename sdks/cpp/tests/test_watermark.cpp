@@ -135,8 +135,9 @@ void test_pearson_correlation() {
 }
 
 void test_embed_detect_roundtrip() {
-    // 512x512 needed for reliable detection
-    int size = 512;
+    // 1024x1024 gives enough pixels per ring for reliable detection with
+    // the narrow mid-frequency band (rings 110-150).
+    int size = 1024;
     Image img;
     img.width = size;
     img.height = size;
