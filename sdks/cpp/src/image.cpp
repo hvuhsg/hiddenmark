@@ -344,9 +344,7 @@ std::vector<uint8_t> embed_from_png(const std::vector<uint8_t>& png_data,
 
     auto seed = hash_passphrase(passphrase);
     auto pattern = generate_ring_pattern(seed, 300);
-    int start_ring = static_cast<int>(pattern.size()) / 2;
-
-    embed_watermark(fft_img.channels, fft_img.fft_w, fft_img.fft_h, pattern, 0.1, start_ring);
+    embed_watermark(fft_img.channels, fft_img.fft_w, fft_img.fft_h, pattern);
 
     auto result_img = fft_to_image(fft_img);
     return write_png_buffer(result_img);
@@ -359,10 +357,9 @@ DetectResultFwd detect_from_png(const std::vector<uint8_t>& png_data,
 
     auto seed = hash_passphrase(passphrase);
     auto pattern = generate_ring_pattern(seed, 300);
-    int start_ring = static_cast<int>(pattern.size()) / 2;
 
     auto result = detect_watermark(fft_img.channels, fft_img.fft_w, fft_img.fft_h,
-                                    pattern, 0.3, start_ring);
+                                    pattern);
     return {result.correlation, result.confidence, result.present};
 }
 

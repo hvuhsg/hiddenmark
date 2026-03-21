@@ -64,9 +64,12 @@ async function main() {
     console.log(`  FFT channel ${c} done`);
   }
 
-  // Embed watermark
+  // Embed in mid-frequency band (rings 80–150) — imperceptible yet survives JPEG.
   console.log("Embedding watermark...");
-  embedWatermark(channels, fftW, fftH, pattern);
+  const strength = 0.12;
+  const startRing = 110;
+  const endRing = 150;
+  embedWatermark(channels, fftW, fftH, pattern, strength, startRing, endRing);
 
   // Save FFT data
   saveComplexData(dataPath, channels, origW, origH, fftW, fftH);

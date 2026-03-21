@@ -68,17 +68,20 @@ List<int> buildRingMap(int width, int height, {int numRings = 300}) {
 }
 
 /// Embed watermark by modulating frequency magnitudes per ring (in-place).
-/// Only rings >= startRing are modified (high frequencies).
+/// Only rings in [startRing, endRing) are modified.
 void embedWatermark(
   List<List<Complex>> channels,
   int width,
   int height,
   List<int> pattern, {
-  double strength = 0.1,
+  double strength = 0.12,
   int? startRing,
+  int? endRing,
 }) {
-  startRing ??= (pattern.length * 0.5).floor();
+  startRing ??= 110;
+  endRing ??= 150;
   final numRings = pattern.length;
+  final effectiveEnd = endRing < numRings ? endRing : numRings;
   final ringMap = buildRingMap(width, height, numRings: numRings);
 
   for (int c = 0; c < channels.length; c++) {
@@ -86,7 +89,7 @@ void embedWatermark(
 
     for (int i = 0; i < width * height; i++) {
       final ring = ringMap[i];
-      if (ring < startRing!) continue; // skip DC, low-frequency, and out-of-range (-1)
+      if (ring < startRing! || ring >= effectiveEnd) continue;
       final factor = 1 + strength * pattern[ring];
       shifted[i] = Complex(shifted[i].real * factor, shifted[i].imag * factor);
     }
@@ -118,7 +121,7 @@ class DetectResult {
 }
 
 /// Detect watermark by correlating ring magnitude deviations with expected pattern.
-/// Only examines rings >= startRing (must match the value used during embed).
+/// Only examines rings in [startRing, endRing) — must match embed parameters.
 DetectResult detectWatermark(
   List<List<Complex>> channels,
   int width,
@@ -126,9 +129,12 @@ DetectResult detectWatermark(
   List<int> pattern, {
   double threshold = 0.3,
   int? startRing,
+  int? endRing,
 }) {
-  startRing ??= (pattern.length * 0.5).floor();
+  startRing ??= 110;
+  endRing ??= 150;
   final numRings = pattern.length;
+  final effectiveEnd = endRing < numRings ? endRing : numRings;
   final ringMap = buildRingMap(width, height, numRings: numRings);
 
   final ringSum = Float64List(numRings);
@@ -138,7 +144,7 @@ DetectResult detectWatermark(
     final shifted = fftShift(channels[c], width, height);
     for (int i = 0; i < width * height; i++) {
       final ring = ringMap[i];
-      if (ring < startRing!) continue;
+      if (ring < startRing! || ring >= effectiveEnd) continue;
       final mag = shifted[i].magnitude;
       ringSum[ring] += mag;
       ringCount[ring] += 1;
@@ -146,18 +152,18 @@ DetectResult detectWatermark(
   }
 
   final avgMag = Float64List(numRings);
-  for (int i = startRing!; i < numRings; i++) {
+  for (int i = startRing!; i < effectiveEnd; i++) {
     avgMag[i] = ringCount[i] > 0 ? ringSum[i] / ringCount[i] : 0;
   }
 
   // Deviation from local mean (window of +/-5 rings)
   const windowSize = 5;
   final deviation = Float64List(numRings);
-  for (int i = startRing; i < numRings; i++) {
+  for (int i = startRing; i < effectiveEnd; i++) {
     double localSum = 0;
     int localCount = 0;
     for (int j = math.max(startRing, i - windowSize);
-        j <= math.min(numRings - 1, i + windowSize);
+        j <= math.min(effectiveEnd - 1, i + windowSize);
         j++) {
       localSum += avgMag[j];
       localCount++;
@@ -166,10 +172,9 @@ DetectResult detectWatermark(
     deviation[i] = localMean > 0 ? (avgMag[i] - localMean) / localMean : 0;
   }
 
-  // Correlate only over high-frequency rings
   final observed = <double>[];
   final expected = <double>[];
-  for (int i = startRing; i < numRings; i++) {
+  for (int i = startRing; i < effectiveEnd; i++) {
     observed.add(deviation[i]);
     expected.add(pattern[i].toDouble());
   }

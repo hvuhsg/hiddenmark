@@ -128,13 +128,20 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
 		const pattern = generateRingPattern(seed);
 		const { channels, fftW, fftH } = await pixelsToChannels(pixels, width, height);
 
+		// Embed in a narrow mid-frequency band (rings 80–150 of 300) with default
+		// strength. This band is high enough to be imperceptible but low enough to
+		// survive aggressive JPEG re-compression by social networks and messaging apps.
+		const strength = 0.12;
+		const startRing = 110;
+		const endRing = 150;
+
 		if (type === 'embed') {
-			embedWatermark(channels, fftW, fftH, pattern);
+			embedWatermark(channels, fftW, fftH, pattern, strength, startRing, endRing);
 			const result = await channelsToPixels(channels, fftW, fftH, width, height);
 			const response: EmbedResponse = { type: 'embed', buffer: result.buffer, width, height };
 			(self as unknown as Worker).postMessage(response, [result.buffer]);
 		} else {
-			const result = detectWatermark(channels, fftW, fftH, pattern);
+			const result = detectWatermark(channels, fftW, fftH, pattern, undefined, startRing, endRing);
 			const response: DetectResponse = { type: 'detect', ...result };
 			(self as unknown as Worker).postMessage(response);
 		}

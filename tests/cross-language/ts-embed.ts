@@ -95,7 +95,7 @@ async function main() {
 	const pattern = generateRingPattern(seed);
 
 	const img = await bufferToFFT(original);
-	embedWatermark(img.channels, img.fftW, img.fftH, pattern);
+	embedWatermark(img.channels, img.fftW, img.fftH, pattern, 0.12, 110, 150);
 	const watermarked = await fftToBuffer(img);
 
 	writeFileSync(outputPath, watermarked);

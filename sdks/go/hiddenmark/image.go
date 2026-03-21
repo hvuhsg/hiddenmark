@@ -91,9 +91,7 @@ func EmbedFromPNG(pngData []byte, passphrase string) ([]byte, error) {
 
 	seed := HashPassphrase(passphrase)
 	pattern := GenerateRingPattern(seed, 300)
-	startRing := len(pattern) / 2
-
-	EmbedWatermark(channels, fftW, fftH, pattern, 0.1, startRing)
+	EmbedWatermark(channels, fftW, fftH, pattern, 0.12, 110, 150)
 	return FFTToImage(channels, origW, origH, fftW, fftH)
 }
 
@@ -106,7 +104,6 @@ func DetectFromPNG(pngData []byte, passphrase string) (DetectResult, error) {
 
 	seed := HashPassphrase(passphrase)
 	pattern := GenerateRingPattern(seed, 300)
-	startRing := len(pattern) / 2
 
-	return DetectWatermark(channels, fftW, fftH, pattern, 0.3, startRing), nil
+	return DetectWatermark(channels, fftW, fftH, pattern, 0.3, 110, 150), nil
 }

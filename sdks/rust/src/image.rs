@@ -110,9 +110,7 @@ pub fn embed_from_png(png_data: &[u8], passphrase: &str) -> Result<Vec<u8>, Stri
 
     let seed = hash_passphrase(passphrase);
     let pattern = generate_ring_pattern(&seed, 300);
-    let start_ring = pattern.len() / 2;
-
-    embed_watermark(&mut channels, fft_w, fft_h, &pattern, 0.1, start_ring);
+    embed_watermark(&mut channels, fft_w, fft_h, &pattern, 0.12, 110, 150);
     fft_to_image(&channels, orig_w, orig_h, fft_w, fft_h)
 }
 
@@ -122,9 +120,8 @@ pub fn detect_from_png(png_data: &[u8], passphrase: &str) -> Result<DetectResult
 
     let seed = hash_passphrase(passphrase);
     let pattern = generate_ring_pattern(&seed, 300);
-    let start_ring = pattern.len() / 2;
 
     Ok(detect_watermark(
-        &channels, fft_w, fft_h, &pattern, 0.3, start_ring,
+        &channels, fft_w, fft_h, &pattern, 0.3, 110, 150,
     ))
 }

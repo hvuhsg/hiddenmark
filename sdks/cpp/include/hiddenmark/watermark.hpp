@@ -27,18 +27,22 @@ std::vector<int8_t> generate_ring_pattern(const std::array<uint8_t, 32>& seed, i
 std::vector<int16_t> build_ring_map(int width, int height, int num_rings = 300);
 
 /// Embed watermark by modulating frequency magnitudes per ring (in-place).
+/// Only rings in [start_ring, end_ring) are modified.
 void embed_watermark(std::vector<std::vector<Complex>>& channels,
                      int width, int height,
                      const std::vector<int8_t>& pattern,
-                     double strength = 0.1,
-                     int start_ring = -1);
+                     double strength = 0.12,
+                     int start_ring = -1,
+                     int end_ring = -1);
 
 /// Detect watermark by correlating ring magnitude deviations with expected pattern.
+/// Only examines rings in [start_ring, end_ring) — must match embed parameters.
 DetectResult detect_watermark(const std::vector<std::vector<Complex>>& channels,
                               int width, int height,
                               const std::vector<int8_t>& pattern,
                               double threshold = 0.3,
-                              int start_ring = -1);
+                              int start_ring = -1,
+                              int end_ring = -1);
 
 /// Pearson correlation coefficient.
 double pearson_correlation(const std::vector<double>& a, const std::vector<double>& b);

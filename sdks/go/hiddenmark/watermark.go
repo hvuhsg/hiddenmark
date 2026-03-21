@@ -81,9 +81,12 @@ func BuildRingMap(width, height, numRings int) []int16 {
 }
 
 // EmbedWatermark modulates frequency magnitudes per ring (in-place).
-// Only rings >= startRing are modified. Use startRing = numRings/2 for browser compatibility.
-func EmbedWatermark(channels [][]Complex, width, height int, pattern []int8, strength float64, startRing int) {
+// Only rings in [startRing, endRing) are modified.
+func EmbedWatermark(channels [][]Complex, width, height int, pattern []int8, strength float64, startRing int, endRing int) {
 	numRings := len(pattern)
+	if endRing > numRings {
+		endRing = numRings
+	}
 	ringMap := BuildRingMap(width, height, numRings)
 
 	for c := 0; c < len(channels); c++ {
@@ -91,7 +94,7 @@ func EmbedWatermark(channels [][]Complex, width, height int, pattern []int8, str
 
 		for i := 0; i < width*height; i++ {
 			ring := ringMap[i]
-			if ring < int16(startRing) {
+			if ring < int16(startRing) || ring >= int16(endRing) {
 				continue
 			}
 			factor := 1.0 + strength*float64(pattern[ring])
@@ -111,9 +114,12 @@ type DetectResult struct {
 }
 
 // DetectWatermark correlates ring magnitude deviations with the expected pattern.
-// Only examines rings >= startRing (must match the value used during embed).
-func DetectWatermark(channels [][]Complex, width, height int, pattern []int8, threshold float64, startRing int) DetectResult {
+// Only examines rings in [startRing, endRing) — must match embed parameters.
+func DetectWatermark(channels [][]Complex, width, height int, pattern []int8, threshold float64, startRing int, endRing int) DetectResult {
 	numRings := len(pattern)
+	if endRing > numRings {
+		endRing = numRings
+	}
 	ringMap := BuildRingMap(width, height, numRings)
 
 	ringSum := make([]float64, numRings)
@@ -123,7 +129,7 @@ func DetectWatermark(channels [][]Complex, width, height int, pattern []int8, th
 		shifted := FFTShift(channels[c], width, height)
 		for i := 0; i < width*height; i++ {
 			ring := ringMap[i]
-			if ring < int16(startRing) {
+			if ring < int16(startRing) || ring >= int16(endRing) {
 				continue
 			}
 			mag := complexMag(shifted[i])
@@ -133,7 +139,7 @@ func DetectWatermark(channels [][]Complex, width, height int, pattern []int8, th
 	}
 
 	avgMag := make([]float64, numRings)
-	for i := startRing; i < numRings; i++ {
+	for i := startRing; i < endRing; i++ {
 		if ringCount[i] > 0 {
 			avgMag[i] = ringSum[i] / ringCount[i]
 		}
@@ -142,14 +148,14 @@ func DetectWatermark(channels [][]Complex, width, height int, pattern []int8, th
 	// Deviation from local mean (window of ±5 rings)
 	windowSize := 5
 	deviation := make([]float64, numRings)
-	for i := startRing; i < numRings; i++ {
+	for i := startRing; i < endRing; i++ {
 		localSum := 0.0
 		localCount := 0
 		jMin := startRing
 		if i-windowSize > jMin {
 			jMin = i - windowSize
 		}
-		jMax := numRings - 1
+		jMax := endRing - 1
 		if i+windowSize < jMax {
 			jMax = i + windowSize
 		}
@@ -163,10 +169,9 @@ func DetectWatermark(channels [][]Complex, width, height int, pattern []int8, th
 		}
 	}
 
-	// Correlate only over high-frequency rings
-	observed := make([]float64, 0, numRings-startRing)
-	expected := make([]float64, 0, numRings-startRing)
-	for i := startRing; i < numRings; i++ {
+	observed := make([]float64, 0, endRing-startRing)
+	expected := make([]float64, 0, endRing-startRing)
+	for i := startRing; i < endRing; i++ {
 		observed = append(observed, deviation[i])
 		expected = append(expected, float64(pattern[i]))
 	}

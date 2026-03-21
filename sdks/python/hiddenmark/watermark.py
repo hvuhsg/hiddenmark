@@ -69,13 +69,20 @@ def embed_watermark(
     width: int,
     height: int,
     pattern: list[int],
-    strength: float = 0.1,
+    strength: float = 0.12,
     start_ring: int | None = None,
+    end_ring: int | None = None,
 ) -> None:
-    """Embed watermark by modulating frequency magnitudes per ring (in-place)."""
+    """Embed watermark by modulating frequency magnitudes per ring (in-place).
+
+    Only rings in [start_ring, end_ring) are modified.
+    """
     num_rings = len(pattern)
     if start_ring is None:
-        start_ring = num_rings // 2
+        start_ring = 110
+    if end_ring is None:
+        end_ring = 150
+    effective_end = min(end_ring, num_rings)
     ring_map = build_ring_map(width, height, num_rings)
 
     for c in range(len(channels)):
@@ -83,7 +90,7 @@ def embed_watermark(
 
         for i in range(width * height):
             ring = ring_map[i]
-            if ring < start_ring:
+            if ring < start_ring or ring >= effective_end:
                 continue
             factor = 1.0 + strength * pattern[ring]
             shifted[i] = [shifted[i][0] * factor, shifted[i][1] * factor]
@@ -107,11 +114,18 @@ def detect_watermark(
     pattern: list[int],
     threshold: float = 0.3,
     start_ring: int | None = None,
+    end_ring: int | None = None,
 ) -> DetectResult:
-    """Detect watermark by correlating ring magnitude deviations with expected pattern."""
+    """Detect watermark by correlating ring magnitude deviations with expected pattern.
+
+    Only examines rings in [start_ring, end_ring) — must match embed parameters.
+    """
     num_rings = len(pattern)
     if start_ring is None:
-        start_ring = num_rings // 2
+        start_ring = 110
+    if end_ring is None:
+        end_ring = 150
+    effective_end = min(end_ring, num_rings)
     ring_map = build_ring_map(width, height, num_rings)
 
     ring_sum = [0.0] * num_rings
@@ -121,25 +135,25 @@ def detect_watermark(
         shifted = fft_shift(channels[c], width, height)
         for i in range(width * height):
             ring = ring_map[i]
-            if ring < start_ring:
+            if ring < start_ring or ring >= effective_end:
                 continue
             mag = math.sqrt(shifted[i][0] ** 2 + shifted[i][1] ** 2)
             ring_sum[ring] += mag
             ring_count[ring] += 1
 
     avg_mag = [0.0] * num_rings
-    for i in range(start_ring, num_rings):
+    for i in range(start_ring, effective_end):
         if ring_count[i] > 0:
             avg_mag[i] = ring_sum[i] / ring_count[i]
 
     # Deviation from local mean (window ±5 rings)
     window_size = 5
     deviation = [0.0] * num_rings
-    for i in range(start_ring, num_rings):
+    for i in range(start_ring, effective_end):
         local_sum = 0.0
         local_count = 0
         j_min = max(start_ring, i - window_size)
-        j_max = min(num_rings - 1, i + window_size)
+        j_max = min(effective_end - 1, i + window_size)
         for j in range(j_min, j_max + 1):
             local_sum += avg_mag[j]
             local_count += 1
@@ -147,8 +161,8 @@ def detect_watermark(
         if local_mean > 0:
             deviation[i] = (avg_mag[i] - local_mean) / local_mean
 
-    observed = [deviation[i] for i in range(start_ring, num_rings)]
-    expected = [float(pattern[i]) for i in range(start_ring, num_rings)]
+    observed = [deviation[i] for i in range(start_ring, effective_end)]
+    expected = [float(pattern[i]) for i in range(start_ring, effective_end)]
 
     correlation = pearson_correlation(observed, expected)
     return DetectResult(

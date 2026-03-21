@@ -46,9 +46,11 @@ async function main() {
     console.log(`  FFT channel ${c} done`);
   }
 
-  // Detect watermark
+  // Detect watermark — must use the same band as embedding
   console.log("Detecting watermark...");
-  const result = detectWatermark(channels, fftW, fftH, pattern);
+  const startRing = 110;
+  const endRing = 150;
+  const result = detectWatermark(channels, fftW, fftH, pattern, undefined, startRing, endRing);
 
   console.log(`\nResults:`);
   console.log(`  Correlation: ${result.correlation.toFixed(4)}`);

@@ -78,9 +78,12 @@ void embed_watermark(std::vector<std::vector<Complex>>& channels,
                      int width, int height,
                      const std::vector<int8_t>& pattern,
                      double strength,
-                     int start_ring) {
+                     int start_ring,
+                     int end_ring) {
     int num_rings = static_cast<int>(pattern.size());
-    if (start_ring < 0) start_ring = num_rings / 2;
+    if (start_ring < 0) start_ring = 110;
+    if (end_ring < 0) end_ring = 150;
+    int effective_end = std::min(end_ring, num_rings);
 
     auto ring_map = build_ring_map(width, height, num_rings);
     int total = width * height;
@@ -90,7 +93,7 @@ void embed_watermark(std::vector<std::vector<Complex>>& channels,
 
         for (int i = 0; i < total; i++) {
             int ring = ring_map[i];
-            if (ring < start_ring) continue; // skip DC, low-frequency, and out-of-range (-1)
+            if (ring < start_ring || ring >= effective_end) continue;
             double factor = 1.0 + strength * pattern[ring];
             shifted[i].re *= factor;
             shifted[i].im *= factor;
@@ -107,9 +110,12 @@ DetectResult detect_watermark(const std::vector<std::vector<Complex>>& channels,
                               int width, int height,
                               const std::vector<int8_t>& pattern,
                               double threshold,
-                              int start_ring) {
+                              int start_ring,
+                              int end_ring) {
     int num_rings = static_cast<int>(pattern.size());
-    if (start_ring < 0) start_ring = num_rings / 2;
+    if (start_ring < 0) start_ring = 110;
+    if (end_ring < 0) end_ring = 150;
+    int effective_end = std::min(end_ring, num_rings);
 
     auto ring_map = build_ring_map(width, height, num_rings);
     int total = width * height;
@@ -121,7 +127,7 @@ DetectResult detect_watermark(const std::vector<std::vector<Complex>>& channels,
         auto shifted = fft_shift(channels[c], width, height);
         for (int i = 0; i < total; i++) {
             int ring = ring_map[i];
-            if (ring < start_ring) continue;
+            if (ring < start_ring || ring >= effective_end) continue;
             double mag = std::sqrt(shifted[i].re * shifted[i].re + shifted[i].im * shifted[i].im);
             ring_sum[ring] += mag;
             ring_count[ring] += 1.0;
@@ -129,18 +135,18 @@ DetectResult detect_watermark(const std::vector<std::vector<Complex>>& channels,
     }
 
     std::vector<double> avg_mag(num_rings, 0.0);
-    for (int i = start_ring; i < num_rings; i++) {
+    for (int i = start_ring; i < effective_end; i++) {
         avg_mag[i] = (ring_count[i] > 0) ? ring_sum[i] / ring_count[i] : 0.0;
     }
 
     // Deviation from local mean (window of +/-5 rings)
     int window_size = 5;
     std::vector<double> deviation(num_rings, 0.0);
-    for (int i = start_ring; i < num_rings; i++) {
+    for (int i = start_ring; i < effective_end; i++) {
         double local_sum = 0.0;
         int local_count = 0;
         int j_min = std::max(start_ring, i - window_size);
-        int j_max = std::min(num_rings - 1, i + window_size);
+        int j_max = std::min(effective_end - 1, i + window_size);
         for (int j = j_min; j <= j_max; j++) {
             local_sum += avg_mag[j];
             local_count++;
@@ -149,10 +155,9 @@ DetectResult detect_watermark(const std::vector<std::vector<Complex>>& channels,
         deviation[i] = (local_mean > 0) ? (avg_mag[i] - local_mean) / local_mean : 0.0;
     }
 
-    // Correlate only over high-frequency rings
     std::vector<double> observed;
     std::vector<double> expected;
-    for (int i = start_ring; i < num_rings; i++) {
+    for (int i = start_ring; i < effective_end; i++) {
         observed.push_back(deviation[i]);
         expected.push_back(static_cast<double>(pattern[i]));
     }

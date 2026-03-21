@@ -58,26 +58,29 @@ export function buildRingMap(width: number, height: number, numRings = 300): Int
 }
 
 /** Embed watermark by modulating frequency magnitudes per ring (in-place).
- *  Only rings >= startRing are modified (high frequencies).
- *  startRing defaults to 50% of numRings to skip low frequencies entirely.
+ *  Only rings in [startRing, endRing) are modified.
+ *  Defaults target a mid-frequency band that survives JPEG compression
+ *  by social networks and messaging apps while remaining imperceptible.
  */
 export function embedWatermark(
 	channels: Complex[][],
 	width: number,
 	height: number,
 	pattern: Int8Array,
-	strength = 0.1,
-	startRing = Math.floor(pattern.length * 0.5)
+	strength = 0.12,
+	startRing = 110,
+	endRing = 150
 ): void {
 	const numRings = pattern.length;
 	const ringMap = buildRingMap(width, height, numRings);
+	const effectiveEnd = Math.min(endRing, numRings);
 
 	for (let c = 0; c < channels.length; c++) {
 		const shifted = fftShift(channels[c], width, height);
 
 		for (let i = 0; i < width * height; i++) {
 			const ring = ringMap[i];
-			if (ring < startRing) continue; // skip DC, low-frequency, and out-of-range (-1)
+			if (ring < startRing || ring >= effectiveEnd) continue;
 			const factor = 1 + strength * pattern[ring];
 			shifted[i] = [shifted[i][0] * factor, shifted[i][1] * factor];
 		}
@@ -90,7 +93,7 @@ export function embedWatermark(
 }
 
 /** Detect watermark by correlating ring magnitude deviations with expected pattern.
- *  Only examines rings >= startRing (must match the value used during embed).
+ *  Only examines rings in [startRing, endRing) — must match embed parameters.
  */
 export function detectWatermark(
 	channels: Complex[][],
@@ -98,10 +101,12 @@ export function detectWatermark(
 	height: number,
 	pattern: Int8Array,
 	threshold = 0.3,
-	startRing = Math.floor(pattern.length * 0.5)
+	startRing = 110,
+	endRing = 150
 ): { correlation: number; confidence: number; present: boolean } {
 	const numRings = pattern.length;
 	const ringMap = buildRingMap(width, height, numRings);
+	const effectiveEnd = Math.min(endRing, numRings);
 
 	const ringSum = new Float64Array(numRings);
 	const ringCount = new Float64Array(numRings);
@@ -110,7 +115,7 @@ export function detectWatermark(
 		const shifted = fftShift(channels[c], width, height);
 		for (let i = 0; i < width * height; i++) {
 			const ring = ringMap[i];
-			if (ring < startRing) continue;
+			if (ring < startRing || ring >= effectiveEnd) continue;
 			const mag = Math.sqrt(shifted[i][0] ** 2 + shifted[i][1] ** 2);
 			ringSum[ring] += mag;
 			ringCount[ring] += 1;
@@ -118,17 +123,17 @@ export function detectWatermark(
 	}
 
 	const avgMag = new Float64Array(numRings);
-	for (let i = startRing; i < numRings; i++) {
+	for (let i = startRing; i < effectiveEnd; i++) {
 		avgMag[i] = ringCount[i] > 0 ? ringSum[i] / ringCount[i] : 0;
 	}
 
-	// Deviation from local mean (window of ±5 rings) — only over high-freq rings
+	// Deviation from local mean (window of ±5 rings)
 	const windowSize = 5;
 	const deviation = new Float64Array(numRings);
-	for (let i = startRing; i < numRings; i++) {
+	for (let i = startRing; i < effectiveEnd; i++) {
 		let localSum = 0,
 			localCount = 0;
-		for (let j = Math.max(startRing, i - windowSize); j <= Math.min(numRings - 1, i + windowSize); j++) {
+		for (let j = Math.max(startRing, i - windowSize); j <= Math.min(effectiveEnd - 1, i + windowSize); j++) {
 			localSum += avgMag[j];
 			localCount++;
 		}
@@ -136,10 +141,9 @@ export function detectWatermark(
 		deviation[i] = localMean > 0 ? (avgMag[i] - localMean) / localMean : 0;
 	}
 
-	// Correlate only over high-frequency rings
 	const observed: number[] = [];
 	const expected: number[] = [];
-	for (let i = startRing; i < numRings; i++) {
+	for (let i = startRing; i < effectiveEnd; i++) {
 		observed.push(deviation[i]);
 		expected.push(pattern[i]);
 	}
