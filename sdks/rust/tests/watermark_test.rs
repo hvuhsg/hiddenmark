@@ -63,7 +63,7 @@ fn test_embed_detect_roundtrip() {
 
     // Detect with wrong key
     let result_wrong =
-        detect_from_png(&watermarked, "wrong-key-entirely").expect("detect failed");
+        detect_from_png(&watermarked, "completely-different-wrong-key").expect("detect failed");
     assert!(
         !result_wrong.present,
         "watermark should NOT be detected with wrong key, correlation={}",

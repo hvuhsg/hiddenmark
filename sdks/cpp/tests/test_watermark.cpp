@@ -135,9 +135,8 @@ void test_pearson_correlation() {
 }
 
 void test_embed_detect_roundtrip() {
-    // 1024x1024 gives enough pixels per ring for reliable detection with
-    // the narrow mid-frequency band (rings 110-150).
-    int size = 1024;
+    // 512x512 matches other SDKs — enough for reliable detection.
+    int size = 512;
     Image img;
     img.width = size;
     img.height = size;
@@ -176,7 +175,7 @@ void test_embed_detect_roundtrip() {
     ASSERT(result.correlation > 0.3);
 
     // Detect with wrong key
-    auto wrong_result = detect_from_png(watermarked, "wrong-key");
+    auto wrong_result = detect_from_png(watermarked, "completely-different-wrong-key");
     ASSERT(!wrong_result.present);
 
     // Detect on original (unwatermarked)
